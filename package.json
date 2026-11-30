@@ -1,0 +1,28 @@
+{
+  "name": "greenlight",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs",
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bowdenru/greenlight.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/bowdenru/greenlight/issues"
+  },
+  "homepage": "https://github.com/bowdenru/greenlight#readme",
+  "devDependencies": {
+    "pg": "^8.23.1"
+  },
+  "type": "module"
+}

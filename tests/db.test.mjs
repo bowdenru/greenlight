@@ -1,0 +1,205 @@
+// Database tests for the Greenlight rule (SPEC.md, "Done means" 1–10).
+// Each test acts as a real signed-in user: role `authenticated` with a JWT subject,
+// the same way Supabase runs requests from the web app and the MCP server.
+import { test, before, after, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import pg from 'pg';
+
+const ADMIN_URL = process.env.TEST_ADMIN_URL ?? 'postgres://postgres:postgres@localhost:5432/postgres';
+const DB = 'greenlight_test';
+const dbUrl = ADMIN_URL.replace(/\/[^/]*$/, `/${DB}`);
+
+const U = {
+  gm: '00000000-0000-0000-0000-0000000000a1',
+  agm: '00000000-0000-0000-0000-0000000000a2',
+  cm: '00000000-0000-0000-0000-0000000000c1',
+  cmApprover: '00000000-0000-0000-0000-0000000000a3', // an approver who also submits
+};
+const ALL_PASS = { check_real_photos: true, check_no_closed: true, check_brand: true, check_legal: true, check_safe_area: true };
+
+let admin;
+
+async function as(user, fn) {
+  const c = new pg.Client({ connectionString: dbUrl });
+  await c.connect();
+  try {
+    await c.query('begin');
+    if (user) {
+      await c.query('set local role authenticated');
+      await c.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ sub: user, role: 'authenticated' })]);
+    } else {
+      await c.query('set local role anon');
+    }
+    const r = await fn(c);
+    await c.query('commit');
+    return r;
+  } catch (e) {
+    await c.query('rollback').catch(() => {});
+    throw e;
+  } finally {
+    await c.end();
+  }
+}
+
+const one = async (c, sql, args) => (await c.query(sql, args)).rows[0];
+
+async function newItem(user = U.cm) {
+  return as(user, (c) => one(c, `insert into items (title, platforms) values ('Snowbird $699 reel', 'instagram,tiktok') returning *`));
+}
+async function submit(itemId, checks = ALL_PASS, user = U.cm) {
+  return as(user, (c) => one(c,
+    `insert into versions (item_id, caption, media_url, check_real_photos, check_no_closed, check_brand, check_legal, check_safe_area)
+     values ($1, 'Winter at the park', 'https://drive.example/demo.mp4', $2, $3, $4, $5, $6) returning *`,
+    [itemId, checks.check_real_photos, checks.check_no_closed, checks.check_brand, checks.check_legal, checks.check_safe_area]));
+}
+async function review(versionId, decision, user = U.gm) {
+  return as(user, (c) => one(c, `insert into reviews (version_id, decision, note) values ($1, $2, 'demo') returning *`, [versionId, decision]));
+}
+async function status(itemId) {
+  return (await one(admin, 'select status from items where id = $1', [itemId])).status;
+}
+async function markReady(itemId, user = U.cm) {
+  return as(user, (c) => one(c, `update items set status = 'ready' where id = $1 returning status`, [itemId]));
+}
+
+before(async () => {
+  const root = new pg.Client({ connectionString: ADMIN_URL });
+  await root.connect();
+  await root.query(`drop database if exists ${DB} with (force)`);
+  await root.query(`create database ${DB}`);
+  await root.end();
+  admin = new pg.Client({ connectionString: dbUrl });
+  await admin.connect();
+  await admin.query(readFileSync('supabase/test/local-shim.sql', 'utf8'));
+  for (const f of readdirSync('supabase/migrations').sort()) {
+    await admin.query(readFileSync(`supabase/migrations/${f}`, 'utf8'));
+  }
+  for (const [k, id] of Object.entries(U)) {
+    await admin.query('insert into auth.users (id, email) values ($1, $2)', [id, `${k}@demo.test`]);
+    await admin.query('insert into profiles (id, name, role) values ($1, $2, $3)',
+      [id, k, k === 'cm' ? 'content_manager' : 'approver']);
+  }
+});
+
+after(async () => { await admin?.end(); });
+
+beforeEach(async () => {
+  await admin.query('truncate reviews, versions, items, promotions, audit_log restart identity cascade');
+});
+
+test('1. submitting v1 puts the item in review', async () => {
+  const item = await newItem();
+  const v = await submit(item.id);
+  assert.equal(v.number, 1);
+  assert.equal(v.submitted_by, U.cm);
+  assert.equal(await status(item.id), 'in_review');
+});
+
+test('2. an approver approves a fully passed v1, then it can be marked ready', async () => {
+  const item = await newItem();
+  const v = await submit(item.id);
+  await review(v.id, 'approved');
+  assert.equal(await status(item.id), 'approved');
+  assert.equal((await markReady(item.id)).status, 'ready');
+});
+
+test('3. marking an in-review item ready is refused by the database', async () => {
+  const item = await newItem();
+  await submit(item.id);
+  await assert.rejects(markReady(item.id), /not approved/i);
+  assert.equal(await status(item.id), 'in_review');
+});
+
+test('4. approving a version with a failed brand check is refused', async () => {
+  const item = await newItem();
+  const v = await submit(item.id, { ...ALL_PASS, check_no_closed: false });
+  await assert.rejects(review(v.id, 'approved'), /brand check/i);
+  // sending it back is still allowed
+  await review(v.id, 'changes_needed');
+  assert.equal(await status(item.id), 'changes_needed');
+});
+
+test('5. a content manager cannot review', async () => {
+  const item = await newItem();
+  const v = await submit(item.id);
+  await assert.rejects(review(v.id, 'approved', U.cm));
+});
+
+test('6. an approver cannot approve their own submission', async () => {
+  // Approvers can't submit through the app (test 5's policy), so put a version
+  // submitted by an approver straight into the database, as a direct connection could.
+  const it = await newItem();
+  const v = await one(admin, `insert into versions (item_id, caption, submitted_by, check_real_photos, check_no_closed, check_brand, check_legal, check_safe_area)
+                              values ($1, 'self', $2, true, true, true, true, true) returning *`, [it.id, U.cmApprover]);
+  assert.equal(v.submitted_by, U.cmApprover);
+  await assert.rejects(review(v.id, 'approved', U.cmApprover), /own/i);
+  await review(v.id, 'approved', U.gm);
+  assert.equal(await status(it.id), 'approved');
+});
+
+test('7. a new version after approval goes back to review and blocks ready', async () => {
+  const item = await newItem();
+  const v1 = await submit(item.id);
+  await review(v1.id, 'approved');
+  const v2 = await submit(item.id);
+  assert.equal(v2.number, 2);
+  assert.equal(await status(item.id), 'in_review');
+  await assert.rejects(markReady(item.id), /not approved/i);
+  // approving the old version again is refused: approvals belong to the latest version
+  await assert.rejects(review(v1.id, 'approved'), /latest/i);
+  await review(v2.id, 'approved', U.agm);
+  assert.equal((await markReady(item.id)).status, 'ready');
+});
+
+test('8. versions and reviews can never be changed or deleted, by anyone', async () => {
+  const item = await newItem();
+  const v = await submit(item.id);
+  const r = await review(v.id, 'changes_needed');
+  await assert.rejects(as(U.cm, (c) => c.query(`update versions set caption = 'edited' where id = $1`, [v.id])));
+  await assert.rejects(as(U.gm, (c) => c.query(`delete from reviews where id = $1`, [r.id])));
+  // even the database owner (service key / direct connection) is refused
+  await assert.rejects(admin.query(`update versions set check_legal = false where id = $1`, [v.id]), /insert-only/i);
+  await assert.rejects(admin.query(`delete from versions where id = $1`, [v.id]), /insert-only/i);
+});
+
+test('8b. nobody can set approved or in_review by hand', async () => {
+  const item = await newItem();
+  await submit(item.id);
+  await assert.rejects(as(U.cm, (c) => c.query(`update items set status = 'approved' where id = $1`, [item.id])));
+  await assert.rejects(admin.query(`update items set status = 'approved' where id = $1`, [item.id]));
+  await assert.rejects(admin.query(`update items set status = 'ready' where id = $1`, [item.id]), /not approved/i);
+});
+
+test('9. promotion ROI and keep/drop', async () => {
+  await as(U.cm, (c) => c.query(`insert into promotions (name, promo_code, starts_on, ends_on, ad_spend, revenue) values
+    ('Snowbird winter', 'SNOW699', '2026-10-01', '2026-10-14', 1000, 1500),
+    ('RV show', 'RVSHOW', '2026-02-01', '2026-02-14', 15000, 1200),
+    ('Running now', 'NOW', current_date - 3, current_date + 10, 500, 100),
+    ('No results yet', 'NORES', '2026-03-01', '2026-03-14', 300, null)`));
+  const rows = await as(U.gm, async (c) => (await c.query(`select promo_code, roi_percent, verdict from promotion_roi order by promo_code`)).rows);
+  const by = Object.fromEntries(rows.map((r) => [r.promo_code, r]));
+  assert.equal(Number(by.SNOW699.roi_percent), 50);
+  assert.equal(by.SNOW699.verdict, 'keep');
+  assert.equal(Number(by.RVSHOW.roi_percent), -92);
+  assert.equal(by.RVSHOW.verdict, 'drop');
+  assert.equal(by.NOW.verdict, 'too early');
+  assert.equal(by.NORES.verdict, 'no results');
+});
+
+test('10. signed-out visitors see no records', async () => {
+  const item = await newItem();
+  await submit(item.id);
+  for (const t of ['items', 'versions', 'reviews', 'promotions', 'profiles', 'audit_log']) {
+    await assert.rejects(as(null, (c) => c.query(`select * from ${t}`)), /permission denied/i, t);
+  }
+});
+
+test('every change is in the audit log', async () => {
+  const item = await newItem();
+  const v = await submit(item.id);
+  await review(v.id, 'approved');
+  await markReady(item.id);
+  const { rows } = await admin.query(`select action from audit_log order by id`);
+  assert.deepEqual(rows.map((r) => r.action), ['item created', 'version submitted', 'review: approved', 'status: ready']);
+});
