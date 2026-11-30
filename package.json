@@ -8,7 +8,10 @@
     "test": "tests"
   },
   "scripts": {
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start"
   },
   "repository": {
     "type": "git",
@@ -22,7 +25,17 @@
   },
   "homepage": "https://github.com/bowdenru/greenlight#readme",
   "devDependencies": {
-    "pg": "^8.23.1"
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "pg": "^8.23.1",
+    "typescript": "^5.9.3"
   },
-  "type": "module"
+  "type": "module",
+  "dependencies": {
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.120.0",
+    "next": "^15.5.29",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  }
 }
