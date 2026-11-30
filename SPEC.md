@@ -1,0 +1,67 @@
+# SPEC.md — Greenlight for Jellystone Park Zion
+
+## 1. Purpose
+
+Greenlight is where Jellystone Park Zion's marketing posts and promotions get submitted, checked against the brand rules, approved, and judged for return. It exists because an unapproved, off-brand post went live, marketing moves in-house on Jan 1, 2027, and promotion ROI is only checked once a year. The park must be able to run it day to day without the person who built it.
+
+## 2. Roles
+
+| Role | Who (demo) | Can | Can never |
+|---|---|---|---|
+| **Approver** | GM, Assistant GM, Ops Manager (any one is enough) | See everything; approve or reject a submitted version with a note; enter promo results | Approve a version they submitted; edit a version |
+| **Content Manager** | Whoever holds the job | Create items and promotions; upload new versions; tick the brand checklist; submit for review; mark an approved item ready to post | Approve or reject anything; change or delete a version once it exists |
+
+Every page that shows a record requires a login. The MCP server acts as a signed-in user and gets exactly that user's role, no more.
+
+## 3. Records (Supabase Postgres)
+
+- **profiles** — user id, name, role (`approver` | `content_manager`).
+- **promotions** — name, promo code (unique), start date, end date (default two weeks), ad spend, revenue (typed in from Connect & Go), notes.
+- **items** — a post or promo asset: title, platform(s), planned post date, optional promotion, status (`draft` → `in_review` → `approved` | `changes_needed` → `ready`), created by.
+- **versions** — item, version number (1, 2, 3… never reused), caption, media link, brand checklist answers, submitted by, submitted at. Insert-only.
+- **reviews** — version, reviewer, decision (`approved` | `changes_needed`), note, time.
+- **audit_log** — who did what, when, to which record. Insert-only.
+
+ROI per promotion = (revenue − ad spend) ÷ ad spend. Keep if ROI ≥ 0 after the promotion ends, drop if below 0, "too early" while running or with no results entered.
+
+## 4. The rule that must never break
+
+**An item can only become `ready` (ready to post) when its latest version has been approved by an Approver who did not submit it, and every item on that version's brand checklist is passed.**
+
+The database enforces this with a trigger, not just the app. It also enforces:
+- Versions and reviews are insert-only: no update, no delete, for any role.
+- A new version on an approved item sends the item back to `in_review`; the old approval does not carry over.
+- Only Approvers can insert reviews; a reviewer can't review their own version.
+
+Brand checklist (from the 2027 brand standards and the winter promo):
+1. Real photos and video only; no AI-generated or AI-altered park imagery.
+2. No closed or off-season attractions in frame (Water Zone, slides in winter).
+3. Brand fonts and colors.
+4. Required legal or offer line present.
+5. Text inside the 4:5 safe area.
+
+## 5. Done means
+
+Each line is a check the tests run.
+
+1. A Content Manager creates an item and submits v1 → item is `in_review`.
+2. An Approver approves v1 with all checklist items passed → item is `approved`; the Content Manager can mark it `ready`.
+3. A Content Manager tries to mark an `in_review` item `ready` → **refused by the database**.
+4. v1 has one checklist item failed; an Approver tries to approve it → **refused**.
+5. A Content Manager tries to insert a review → **refused**.
+6. An Approver who submitted v1 tries to approve v1 → **refused**.
+7. An approved item gets v2 → item goes back to `in_review`; marking it `ready` is **refused** until v2 is approved.
+8. Anyone tries to update or delete a version → **refused**.
+9. A promotion with $1,000 ad spend and $1,500 revenue that has ended shows ROI 50% and "Keep"; $15,000 spend and $1,200 revenue shows −92% and "Drop".
+10. A signed-out visitor sees no records.
+11. MCP tool `submit_version` used with a Content Manager token creates a version; MCP tool `mark_ready` on an unapproved item returns the database's refusal.
+12. `/api/health` returns 200 and the database's status.
+
+## 6. Won't do, and open questions
+
+**Won't do (this version):** post to social media or connect to Metricool; pull results automatically from Connect & Go or Camp Spot (typed in for now); edit images or video; generate content with AI; store real guest or sales data (demo data only until the GM signs data consent).
+
+**Open questions:**
+- Does any post ever need two approvers instead of one? — GM decides.
+- Who adds and removes users when staff change? — GM decides (default: any Approver).
+- Should the brand checklist change by season? — GM and Content Manager decide.
