@@ -105,7 +105,7 @@ async function callTool(name: string, args: Record<string, unknown>) {
   return text(`Unknown tool: ${name}`, true);
 }
 
-async function handle(msg: Rpc, unlocked: boolean) {
+async function handle(msg: Rpc, unlocked: boolean, hint = '') {
   switch (msg.method) {
     case 'initialize':
       return result(msg.id, {
@@ -119,7 +119,7 @@ async function handle(msg: Rpc, unlocked: boolean) {
     case 'tools/list':
       return result(msg.id, { tools: TOOLS });
     case 'tools/call': {
-      if (!unlocked) return result(msg.id, text('Refused: wrong or missing MCP server password.', true));
+      if (!unlocked) return result(msg.id, text(`Refused: wrong or missing MCP server password.${hint}`, true));
       const name = String(msg.params?.name ?? '');
       const args = (msg.params?.arguments ?? {}) as Record<string, unknown>;
       return result(msg.id, await callTool(name, args));
@@ -130,7 +130,11 @@ async function handle(msg: Rpc, unlocked: boolean) {
 }
 
 export async function POST(req: Request) {
-  const unlocked = keyMatches(keyFromRequest(req), process.env.MCP_KEY);
+  const given = keyFromRequest(req);
+  const expected = process.env.MCP_KEY?.trim();
+  const unlocked = keyMatches(given?.trim() ?? null, expected);
+  // Lengths only, never the key: enough to tell "no key arrived" from "different key".
+  const hint = ` (received ${given ? `${given.length} characters` : 'no key'}; server key ${expected ? `${expected.length} characters` : 'not set'})`;
   let body: Rpc | Rpc[];
   try {
     body = await req.json();
@@ -141,7 +145,7 @@ export async function POST(req: Request) {
   const out = [];
   for (const m of batch) {
     if (m.id === undefined || m.id === null) continue; // notifications get no reply
-    out.push(await handle(m, unlocked));
+    out.push(await handle(m, unlocked, hint));
   }
   if (!out.length) return new Response(null, { status: 202 });
   return NextResponse.json(Array.isArray(body) ? out : out[0]);
