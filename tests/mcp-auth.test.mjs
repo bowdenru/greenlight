@@ -1,0 +1,29 @@
+// MCP access rules (SPEC §2): the server needs its own password, and each tool
+// checks the role the server acts as before it touches the database.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { keyFromRequest, keyMatches, toolAllowed, TOOL_ROLES } from '../app/lib/mcp-auth.mjs';
+
+const req = (url, headers = {}) => new Request(url, { method: 'POST', headers });
+
+test('the server password comes from the Authorization header or ?key=', () => {
+  assert.equal(keyFromRequest(req('https://x/api/mcp', { authorization: 'Bearer s3cret' })), 's3cret');
+  assert.equal(keyFromRequest(req('https://x/api/mcp?key=s3cret')), 's3cret');
+  assert.equal(keyFromRequest(req('https://x/api/mcp')), null);
+});
+
+test('a wrong, missing or unset password is refused', () => {
+  assert.equal(keyMatches('s3cret', 's3cret'), true);
+  assert.equal(keyMatches('nope', 's3cret'), false);
+  assert.equal(keyMatches(null, 's3cret'), false);
+  assert.equal(keyMatches('anything', undefined), false); // no password set → nobody gets in
+  assert.equal(keyMatches('', ''), false);
+});
+
+test('both tools are for the Content Manager only', () => {
+  assert.deepEqual(TOOL_ROLES, { submit_version: ['content_manager'], mark_ready: ['content_manager'] });
+  assert.equal(toolAllowed('submit_version', 'content_manager'), true);
+  assert.equal(toolAllowed('mark_ready', 'approver'), false);
+  assert.equal(toolAllowed('submit_version', null), false);
+  assert.equal(toolAllowed('delete_everything', 'content_manager'), false);
+});

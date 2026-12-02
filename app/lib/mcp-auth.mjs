@@ -1,0 +1,27 @@
+// Who may use the Greenlight MCP server, and which tools each role may call (SPEC §2).
+
+/** Which roles may call each MCP tool. The database enforces the rule as well; this is the first gate. */
+export const TOOL_ROLES = {
+  submit_version: ['content_manager'],
+  mark_ready: ['content_manager'],
+};
+
+/** The server password an AI client sends: "Authorization: Bearer <key>" or "?key=<key>" on the URL. */
+export function keyFromRequest(req) {
+  const auth = req.headers.get('authorization') ?? '';
+  if (auth.toLowerCase().startsWith('bearer ')) return auth.slice(7).trim() || null;
+  return new URL(req.url).searchParams.get('key') || null;
+}
+
+/** Constant-time compare; an unset server password lets nobody in. */
+export function keyMatches(given, expected) {
+  if (!given || !expected) return false;
+  if (given.length !== expected.length) return false;
+  let diff = 0;
+  for (let i = 0; i < given.length; i++) diff |= given.charCodeAt(i) ^ expected.charCodeAt(i);
+  return diff === 0;
+}
+
+export function toolAllowed(tool, role) {
+  return Boolean(role && TOOL_ROLES[tool]?.includes(role));
+}
