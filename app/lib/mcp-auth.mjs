@@ -6,11 +6,13 @@ export const TOOL_ROLES = {
   mark_ready: ['content_manager'],
 };
 
-/** The server password an AI client sends: "Authorization: Bearer <key>" or "?key=<key>" on the URL. */
+/** The server password an AI client sends: "Authorization: Bearer <key>", "?key=<key>", or /api/mcp/<key>. */
 export function keyFromRequest(req) {
   const auth = req.headers.get('authorization') ?? '';
   if (auth.toLowerCase().startsWith('bearer ')) return auth.slice(7).trim() || null;
-  return new URL(req.url).searchParams.get('key') || null;
+  const url = new URL(req.url);
+  const fromPath = url.pathname.match(/\/api\/mcp\/([^/]+)\/?$/)?.[1];
+  return url.searchParams.get('key') || (fromPath ? decodeURIComponent(fromPath) : null);
 }
 
 /** Constant-time compare; an unset server password lets nobody in. */

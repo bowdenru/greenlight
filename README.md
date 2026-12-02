@@ -5,7 +5,7 @@
 - What it must do: [SPEC.md](SPEC.md) · Why this stack: [DECISIONS.md](DECISIONS.md) · Rules for AI agents: [CLAUDE.md](CLAUDE.md)
 - The rule: `supabase/migrations/20261130000001_greenlight.sql` (`item_guard`, `review_before`, `refuse_change`)
 - Tests: `npm test` (database, against a local Postgres) · `node scripts/smoke.mjs` (the live site)
-- MCP server: `POST /api/mcp` with `Authorization: Bearer <MCP_KEY>` (or `?key=`). It acts as the user in `MCP_USER_EMAIL` and checks that user's role before each tool. Tools: `submit_version`, `mark_ready` (Content Manager only).
+- MCP server: `POST /api/mcp` with `Authorization: Bearer <MCP_KEY>`, `?key=`, or at `/api/mcp/<MCP_KEY>`. It acts as the user in `MCP_USER_EMAIL` and checks that user's role before each tool. Tools: `submit_version`, `mark_ready` (Content Manager only).
 - Health: `GET /api/health`
 
 ## Running it

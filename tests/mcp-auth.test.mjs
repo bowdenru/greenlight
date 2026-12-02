@@ -27,3 +27,8 @@ test('both tools are for the Content Manager only', () => {
   assert.equal(toolAllowed('submit_version', null), false);
   assert.equal(toolAllowed('delete_everything', 'content_manager'), false);
 });
+
+test('the server password can also be the last part of the path (/api/mcp/<key>)', () => {
+  assert.equal(keyFromRequest(req('https://x/api/mcp/s3cret')), 's3cret');
+  assert.equal(keyFromRequest(req('https://x/api/mcp/')), null);
+});
