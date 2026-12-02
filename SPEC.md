@@ -11,7 +11,7 @@ Greenlight is where Jellystone Park Zion's marketing posts and promotions get su
 | **Approver** | GM, Assistant GM, Ops Manager (any one is enough) | See everything; approve or reject a submitted version with a note; enter promo results | Approve a version they submitted; edit a version |
 | **Content Manager** | Whoever holds the job | Create items and promotions; upload new versions; tick the brand checklist; submit for review; mark an approved item ready to post | Approve or reject anything; change or delete a version once it exists |
 
-Every page that shows a record requires a login. The MCP server acts as a signed-in user and gets exactly that user's role, no more.
+Every page that shows a record requires a login. The MCP server has its own password (`MCP_KEY`) and acts as one configured Greenlight user (`MCP_USER_EMAIL`); it reads that user's role from the database and checks it before each tool runs. A model can't claim a different role.
 
 ## 3. Records (Supabase Postgres)
 
@@ -54,7 +54,7 @@ Each line is a check the tests run.
 8. Anyone tries to update or delete a version → **refused**.
 9. A promotion with $1,000 ad spend and $1,500 revenue that has ended shows ROI 50% and "Keep"; $15,000 spend and $1,200 revenue shows −92% and "Drop".
 10. A signed-out visitor sees no records.
-11. MCP tool `submit_version` used with a Content Manager token creates a version; MCP tool `mark_ready` on an unapproved item returns the database's refusal.
+11. With the server password, MCP tool `submit_version` (acting as the Content Manager) creates a version, and `mark_ready` on an unapproved item returns the database's refusal. Without the password, every tool call is refused.
 12. `/api/health` returns 200 and the database's status.
 
 ## 6. Won't do, and open questions

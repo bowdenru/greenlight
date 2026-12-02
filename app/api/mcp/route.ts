@@ -1,12 +1,18 @@
 import { NextResponse } from 'next/server';
-import { tokenClient, CHECKS } from '../../lib/supabase';
+import { createClient } from '@supabase/supabase-js';
+import { tokenClient, CHECKS, SUPABASE_URL, SUPABASE_ANON_KEY } from '../../lib/supabase';
+import { keyFromRequest, keyMatches, toolAllowed, TOOL_ROLES } from '../../lib/mcp-auth.mjs';
 
 export const dynamic = 'force-dynamic';
 
 // Greenlight MCP server (Streamable HTTP, stateless, JSON responses).
-// The AI client signs in as a real Greenlight user: it sends that user's Supabase access
-// token as "Authorization: Bearer <token>". Every tool call runs as that user, so the
-// database's rule and Row Level Security apply exactly as they do in the web app.
+// Two locks:
+//  1. A server password: MCP_KEY, set in Vercel. Clients send it as "Authorization: Bearer <key>"
+//     or ?key=<key>. Without it, nothing answers but initialize and tools/list.
+//  2. The server acts as one Greenlight user: MCP_USER_EMAIL / MCP_USER_PASSWORD, set in Vercel.
+//     It signs in as that user, reads that user's role from the database, and checks the role
+//     before each tool runs (TOOL_ROLES). Then the database checks the rule and RLS again.
+// The model can't claim a role: the role comes only from the profile of the configured user.
 // This server never uses the service key.
 
 const PROTOCOL = '2025-06-18';
@@ -53,10 +59,29 @@ const result = (id: Rpc['id'], r: unknown) => ({ jsonrpc: '2.0', id, result: r }
 const fail = (id: Rpc['id'], code: number, message: string) => ({ jsonrpc: '2.0', id, error: { code, message } });
 const text = (t: string, isError = false) => ({ content: [{ type: 'text', text: t }], isError });
 
-async function callTool(token: string, name: string, args: Record<string, unknown>) {
-  const sb = tokenClient(token);
-  const { data: who } = await sb.auth.getUser(token);
-  if (!who.user) return text('Not signed in: the access token is missing or expired.', true);
+let cached: { token: string; role: string | null; until: number } | null = null;
+
+async function actingUser() {
+  if (cached && cached.until > Date.now()) return cached;
+  const email = process.env.MCP_USER_EMAIL;
+  const password = process.env.MCP_USER_PASSWORD;
+  if (!email || !password) throw new Error('The MCP server has no user configured (MCP_USER_EMAIL / MCP_USER_PASSWORD).');
+  const auth = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { data, error } = await auth.auth.signInWithPassword({ email, password });
+  if (error || !data.session) throw new Error(`The MCP server could not sign in: ${error?.message ?? 'no session'}`);
+  const { data: profile } = await tokenClient(data.session.access_token).from('profiles').select('role').eq('id', data.user.id).single();
+  cached = { token: data.session.access_token, role: profile?.role ?? null, until: Date.now() + 50 * 60 * 1000 };
+  return cached;
+}
+
+async function callTool(name: string, args: Record<string, unknown>) {
+  if (!(name in TOOL_ROLES)) return text(`Unknown tool: ${name}`, true);
+  let me;
+  try { me = await actingUser(); } catch (e) { return text((e as Error).message, true); }
+  if (!toolAllowed(name, me.role)) {
+    return text(`Refused by Greenlight: the MCP server acts as a ${me.role ?? 'user with no role'}, and ${name} is only for ${TOOL_ROLES[name as keyof typeof TOOL_ROLES].join(', ')}.`, true);
+  }
+  const sb = tokenClient(me.token);
 
   if (name === 'submit_version') {
     const row: Record<string, unknown> = {
@@ -80,7 +105,7 @@ async function callTool(token: string, name: string, args: Record<string, unknow
   return text(`Unknown tool: ${name}`, true);
 }
 
-async function handle(msg: Rpc, token: string | null) {
+async function handle(msg: Rpc, unlocked: boolean) {
   switch (msg.method) {
     case 'initialize':
       return result(msg.id, {
@@ -94,10 +119,10 @@ async function handle(msg: Rpc, token: string | null) {
     case 'tools/list':
       return result(msg.id, { tools: TOOLS });
     case 'tools/call': {
-      if (!token) return result(msg.id, text('Not signed in: send a Greenlight access token as a Bearer token.', true));
+      if (!unlocked) return result(msg.id, text('Refused: wrong or missing MCP server password.', true));
       const name = String(msg.params?.name ?? '');
       const args = (msg.params?.arguments ?? {}) as Record<string, unknown>;
-      return result(msg.id, await callTool(token, name, args));
+      return result(msg.id, await callTool(name, args));
     }
     default:
       return fail(msg.id ?? null, -32601, `Method not found: ${msg.method}`);
@@ -105,8 +130,7 @@ async function handle(msg: Rpc, token: string | null) {
 }
 
 export async function POST(req: Request) {
-  const auth = req.headers.get('authorization') ?? '';
-  const token = auth.toLowerCase().startsWith('bearer ') ? auth.slice(7).trim() : null;
+  const unlocked = keyMatches(keyFromRequest(req), process.env.MCP_KEY);
   let body: Rpc | Rpc[];
   try {
     body = await req.json();
@@ -117,7 +141,7 @@ export async function POST(req: Request) {
   const out = [];
   for (const m of batch) {
     if (m.id === undefined || m.id === null) continue; // notifications get no reply
-    out.push(await handle(m, token));
+    out.push(await handle(m, unlocked));
   }
   if (!out.length) return new Response(null, { status: 202 });
   return NextResponse.json(Array.isArray(body) ? out : out[0]);
