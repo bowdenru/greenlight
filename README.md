@@ -9,7 +9,7 @@
 - Health: `GET /api/health`
 
 ## Running it
-Hosted on Vercel (deploys on every push to `main`) with Supabase (database, login, Row Level Security). Database changes deploy from `supabase/migrations` through the Supabase GitHub integration. Demo data only.
+Hosted on Vercel (deploys on every push to `main`) with Supabase (database, login, Row Level Security). Database changes are new files in `supabase/migrations`, run in order in the Supabase SQL editor after the pull request is merged (see DECISIONS.md). Demo data only.
 
 ## If something breaks
 1. Open `/api/health`. `database: down` → check the Supabase project isn't paused (free projects pause after a week idle; click Restore).

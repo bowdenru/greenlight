@@ -27,3 +27,11 @@
 **Why:** Classmates watch the demo video, and real sales data needs the GM's written data consent naming Vercel and Supabase.
 
 **Revisit if:** the GM signs data consent after the class.
+
+## 2026-12-02 · Migrations run in the SQL editor, not by the Supabase GitHub integration
+
+**Decision:** After a migration is merged to `main`, it is run once in the Supabase SQL editor, in file order. Vercel still deploys the app on every push to `main`.
+
+**Why:** Connecting Supabase's GitHub integration needs the owner to approve a GitHub popup; running the two migration files by hand took one minute and keeps the database's history in the repo.
+
+**Revisit if:** there are more than a few migrations a month, or a second person maintains the app; then connect the integration so merges apply migrations automatically.
