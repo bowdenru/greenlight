@@ -1,0 +1,98 @@
+'use server';
+import { redirect } from 'next/navigation';
+import { revalidatePath } from 'next/cache';
+import { userClient, CHECKS } from './lib/supabase';
+
+const back = (path: string, msg: string, kind: 'error' | 'ok' = 'error') =>
+  redirect(`${path}?${kind}=${encodeURIComponent(msg)}`);
+
+export async function signIn(form: FormData) {
+  const sb = await userClient();
+  const { error } = await sb.auth.signInWithPassword({
+    email: String(form.get('email') ?? ''),
+    password: String(form.get('password') ?? ''),
+  });
+  if (error) back('/login', error.message);
+  redirect('/');
+}
+
+export async function createItem(form: FormData) {
+  const sb = await userClient();
+  const promo = String(form.get('promotion_id') ?? '');
+  const { data, error } = await sb.from('items').insert({
+    title: String(form.get('title') ?? '').trim(),
+    platforms: String(form.get('platforms') ?? ''),
+    post_on: String(form.get('post_on') ?? '') || null,
+    promotion_id: promo ? Number(promo) : null,
+  }).select('id').single();
+  if (error) back('/', error.message);
+  redirect(`/items/${data!.id}`);
+}
+
+export async function submitVersion(form: FormData) {
+  const id = Number(form.get('item_id'));
+  const sb = await userClient();
+  const row: Record<string, unknown> = {
+    item_id: id,
+    caption: String(form.get('caption') ?? ''),
+    media_url: String(form.get('media_url') ?? '') || null,
+  };
+  for (const [k] of CHECKS) row[k] = form.get(k) === 'on';
+  const { error } = await sb.from('versions').insert(row);
+  if (error) back(`/items/${id}`, error.message);
+  revalidatePath('/');
+  back(`/items/${id}`, 'New version submitted for review.', 'ok');
+}
+
+export async function reviewVersion(form: FormData) {
+  const id = Number(form.get('item_id'));
+  const sb = await userClient();
+  const decision = String(form.get('decision'));
+  const { error } = await sb.from('reviews').insert({
+    version_id: Number(form.get('version_id')),
+    decision,
+    note: String(form.get('note') ?? ''),
+  });
+  if (error) back(`/items/${id}`, error.message);
+  revalidatePath('/');
+  back(`/items/${id}`, decision === 'approved' ? 'Approved.' : 'Sent back for changes.', 'ok');
+}
+
+export async function markReady(form: FormData) {
+  const id = Number(form.get('item_id'));
+  const sb = await userClient();
+  const { error } = await sb.from('items').update({ status: 'ready' }).eq('id', id);
+  if (error) back(`/items/${id}`, error.message);
+  revalidatePath('/');
+  back(`/items/${id}`, 'Marked ready to post.', 'ok');
+}
+
+export async function createPromotion(form: FormData) {
+  const sb = await userClient();
+  const start = String(form.get('starts_on'));
+  let end = String(form.get('ends_on') ?? '');
+  if (!end && start) {
+    const d = new Date(start + 'T00:00:00Z');
+    d.setUTCDate(d.getUTCDate() + 13); // two-week run by default
+    end = d.toISOString().slice(0, 10);
+  }
+  const { error } = await sb.from('promotions').insert({
+    name: String(form.get('name') ?? '').trim(),
+    promo_code: String(form.get('promo_code') ?? '').trim().toUpperCase(),
+    starts_on: start,
+    ends_on: end,
+    ad_spend: Number(form.get('ad_spend') || 0),
+  });
+  if (error) back('/promotions', error.message);
+  back('/promotions', 'Promotion added.', 'ok');
+}
+
+export async function enterResults(form: FormData) {
+  const sb = await userClient();
+  const { error } = await sb.from('promotions').update({
+    ad_spend: Number(form.get('ad_spend') || 0),
+    revenue: form.get('revenue') === '' ? null : Number(form.get('revenue')),
+  }).eq('id', Number(form.get('id')));
+  if (error) back('/promotions', error.message);
+  back('/promotions', 'Results saved.', 'ok');
+}

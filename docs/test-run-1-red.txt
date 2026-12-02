@@ -1,0 +1,206 @@
+
+> greenlight@1.0.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Subtest: 1. submitting v1 puts the item in review
+not ok 1 - 1. submitting v1 puts the item in review
+  ---
+  duration_ms: 91.086005
+  type: 'test'
+  location: '/home/claude/greenlight/tests/db.test.mjs:91:1'
+  failureType: 'hookFailed'
+  error: 'relation "profiles" does not exist'
+  code: '42P01'
+  name: 'error'
+  stack: |-
+    /home/claude/greenlight/node_modules/pg/lib/client.js:694:17
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async TestContext.<anonymous> (file:///home/claude/greenlight/tests/db.test.mjs:80:5)
+    async TestHook.run (node:internal/test_runner/test:1054:7)
+  ...
+# Subtest: 2. an approver approves a fully passed v1, then it can be marked ready
+not ok 2 - 2. an approver approves a fully passed v1, then it can be marked ready
+  ---
+  duration_ms: 0.845535
+  type: 'test'
+  location: '/home/claude/greenlight/tests/db.test.mjs:99:1'
+  failureType: 'hookFailed'
+  error: 'relation "profiles" does not exist'
+  code: '42P01'
+  name: 'error'
+  stack: |-
+    /home/claude/greenlight/node_modules/pg/lib/client.js:694:17
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async TestContext.<anonymous> (file:///home/claude/greenlight/tests/db.test.mjs:80:5)
+    async TestHook.run (node:internal/test_runner/test:1054:7)
+  ...
+# Subtest: 3. marking an in-review item ready is refused by the database
+not ok 3 - 3. marking an in-review item ready is refused by the database
+  ---
+  duration_ms: 0.069528
+  type: 'test'
+  location: '/home/claude/greenlight/tests/db.test.mjs:107:1'
+  failureType: 'hookFailed'
+  error: 'relation "profiles" does not exist'
+  code: '42P01'
+  name: 'error'
+  stack: |-
+    /home/claude/greenlight/node_modules/pg/lib/client.js:694:17
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async TestContext.<anonymous> (file:///home/claude/greenlight/tests/db.test.mjs:80:5)
+    async TestHook.run (node:internal/test_runner/test:1054:7)
+  ...
+# Subtest: 4. approving a version with a failed brand check is refused
+not ok 4 - 4. approving a version with a failed brand check is refused
+  ---
+  duration_ms: 0.040551
+  type: 'test'
+  location: '/home/claude/greenlight/tests/db.test.mjs:114:1'
+  failureType: 'hookFailed'
+  error: 'relation "profiles" does not exist'
+  code: '42P01'
+  name: 'error'
+  stack: |-
+    /home/claude/greenlight/node_modules/pg/lib/client.js:694:17
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async TestContext.<anonymous> (file:///home/claude/greenlight/tests/db.test.mjs:80:5)
+    async TestHook.run (node:internal/test_runner/test:1054:7)
+  ...
+# Subtest: 5. a content manager cannot review
+not ok 5 - 5. a content manager cannot review
+  ---
+  duration_ms: 0.107069
+  type: 'test'
+  location: '/home/claude/greenlight/tests/db.test.mjs:123:1'
+  failureType: 'hookFailed'
+  error: 'relation "profiles" does not exist'
+  code: '42P01'
+  name: 'error'
+  stack: |-
+    /home/claude/greenlight/node_modules/pg/lib/client.js:694:17
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async TestContext.<anonymous> (file:///home/claude/greenlight/tests/db.test.mjs:80:5)
+    async TestHook.run (node:internal/test_runner/test:1054:7)
+  ...
+# Subtest: 6. an approver cannot approve their own submission
+not ok 6 - 6. an approver cannot approve their own submission
+  ---
+  duration_ms: 0.039225
+  type: 'test'
+  location: '/home/claude/greenlight/tests/db.test.mjs:129:1'
+  failureType: 'hookFailed'
+  error: 'relation "profiles" does not exist'
+  code: '42P01'
+  name: 'error'
+  stack: |-
+    /home/claude/greenlight/node_modules/pg/lib/client.js:694:17
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async TestContext.<anonymous> (file:///home/claude/greenlight/tests/db.test.mjs:80:5)
+    async TestHook.run (node:internal/test_runner/test:1054:7)
+  ...
+# Subtest: 7. a new version after approval goes back to review and blocks ready
+not ok 7 - 7. a new version after approval goes back to review and blocks ready
+  ---
+  duration_ms: 0.083916
+  type: 'test'
+  location: '/home/claude/greenlight/tests/db.test.mjs:141:1'
+  failureType: 'hookFailed'
+  error: 'relation "profiles" does not exist'
+  code: '42P01'
+  name: 'error'
+  stack: |-
+    /home/claude/greenlight/node_modules/pg/lib/client.js:694:17
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async TestContext.<anonymous> (file:///home/claude/greenlight/tests/db.test.mjs:80:5)
+    async TestHook.run (node:internal/test_runner/test:1054:7)
+  ...
+# Subtest: 8. versions and reviews can never be changed or deleted, by anyone
+not ok 8 - 8. versions and reviews can never be changed or deleted, by anyone
+  ---
+  duration_ms: 0.077769
+  type: 'test'
+  location: '/home/claude/greenlight/tests/db.test.mjs:155:1'
+  failureType: 'hookFailed'
+  error: 'relation "profiles" does not exist'
+  code: '42P01'
+  name: 'error'
+  stack: |-
+    /home/claude/greenlight/node_modules/pg/lib/client.js:694:17
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async TestContext.<anonymous> (file:///home/claude/greenlight/tests/db.test.mjs:80:5)
+    async TestHook.run (node:internal/test_runner/test:1054:7)
+  ...
+# Subtest: 8b. nobody can set approved or in_review by hand
+not ok 9 - 8b. nobody can set approved or in_review by hand
+  ---
+  duration_ms: 0.203434
+  type: 'test'
+  location: '/home/claude/greenlight/tests/db.test.mjs:166:1'
+  failureType: 'hookFailed'
+  error: 'relation "profiles" does not exist'
+  code: '42P01'
+  name: 'error'
+  stack: |-
+    /home/claude/greenlight/node_modules/pg/lib/client.js:694:17
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async TestContext.<anonymous> (file:///home/claude/greenlight/tests/db.test.mjs:80:5)
+    async TestHook.run (node:internal/test_runner/test:1054:7)
+  ...
+# Subtest: 9. promotion ROI and keep/drop
+not ok 10 - 9. promotion ROI and keep/drop
+  ---
+  duration_ms: 0.114309
+  type: 'test'
+  location: '/home/claude/greenlight/tests/db.test.mjs:174:1'
+  failureType: 'hookFailed'
+  error: 'relation "profiles" does not exist'
+  code: '42P01'
+  name: 'error'
+  stack: |-
+    /home/claude/greenlight/node_modules/pg/lib/client.js:694:17
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async TestContext.<anonymous> (file:///home/claude/greenlight/tests/db.test.mjs:80:5)
+    async TestHook.run (node:internal/test_runner/test:1054:7)
+  ...
+# Subtest: 10. signed-out visitors see no records
+not ok 11 - 10. signed-out visitors see no records
+  ---
+  duration_ms: 0.033375
+  type: 'test'
+  location: '/home/claude/greenlight/tests/db.test.mjs:190:1'
+  failureType: 'hookFailed'
+  error: 'relation "profiles" does not exist'
+  code: '42P01'
+  name: 'error'
+  stack: |-
+    /home/claude/greenlight/node_modules/pg/lib/client.js:694:17
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async TestContext.<anonymous> (file:///home/claude/greenlight/tests/db.test.mjs:80:5)
+    async TestHook.run (node:internal/test_runner/test:1054:7)
+  ...
+# Subtest: every change is in the audit log
+not ok 12 - every change is in the audit log
+  ---
+  duration_ms: 0.030575
+  type: 'test'
+  location: '/home/claude/greenlight/tests/db.test.mjs:198:1'
+  failureType: 'hookFailed'
+  error: 'relation "profiles" does not exist'
+  code: '42P01'
+  name: 'error'
+  stack: |-
+    /home/claude/greenlight/node_modules/pg/lib/client.js:694:17
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async TestContext.<anonymous> (file:///home/claude/greenlight/tests/db.test.mjs:80:5)
+    async TestHook.run (node:internal/test_runner/test:1054:7)
+  ...
+1..12
+# tests 12
+# suites 0
+# pass 0
+# fail 12
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 188.418097

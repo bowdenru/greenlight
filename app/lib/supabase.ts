@@ -1,0 +1,58 @@
+import { createServerClient } from '@supabase/ssr';
+import { createClient as createPlainClient } from '@supabase/supabase-js';
+import { cookies } from 'next/headers';
+
+export const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? process.env.SUPABASE_URL ?? '';
+export const SUPABASE_ANON_KEY =
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? process.env.SUPABASE_ANON_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? '';
+
+/** A Supabase client acting as the signed-in user (cookies). Never the service key. */
+export async function userClient() {
+  const store = await cookies();
+  return createServerClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    cookies: {
+      getAll: () => store.getAll(),
+      setAll: (list) => {
+        try {
+          list.forEach(({ name, value, options }) => store.set(name, value, options));
+        } catch {
+          // called from a server component; middleware refreshes the session
+        }
+      },
+    },
+  });
+}
+
+/** A Supabase client acting as whoever owns this access token (used by the MCP server). */
+export function tokenClient(accessToken: string) {
+  return createPlainClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    global: { headers: { Authorization: `Bearer ${accessToken}` } },
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+export type Role = 'approver' | 'content_manager';
+
+export async function me() {
+  const sb = await userClient();
+  const { data } = await sb.auth.getUser();
+  if (!data.user) return { sb, user: null, profile: null as null | { id: string; name: string; role: Role } };
+  const { data: profile } = await sb.from('profiles').select('id, name, role').eq('id', data.user.id).single();
+  return { sb, user: data.user, profile };
+}
+
+export const CHECKS = [
+  ['check_real_photos', 'Real photos and video only (no AI-made or AI-altered park imagery)'],
+  ['check_no_closed', 'No closed or off-season attractions in frame'],
+  ['check_brand', 'Brand fonts and colors'],
+  ['check_legal', 'Required legal or offer line present'],
+  ['check_safe_area', 'Text inside the 4:5 safe area'],
+] as const;
+
+export const STATUS_LABEL: Record<string, string> = {
+  draft: 'Draft',
+  in_review: 'In review',
+  changes_needed: 'Changes needed',
+  approved: 'Approved',
+  ready: 'Ready to post',
+};
