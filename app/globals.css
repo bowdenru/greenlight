@@ -211,3 +211,13 @@ td.nowrap { white-space: nowrap; }
 .diff del { background: var(--oxide-soft); color: #7d2f1d; border-radius: 3px; padding: 0 2px; }
 .flip-pass { color: var(--juniper); font-weight: 600; }
 .flip-fail { color: var(--oxide); font-weight: 600; }
+
+.promo-posts { font-size: 13px; max-width: 220px; }
+.promo-posts a { display: flex; align-items: center; gap: 6px; text-decoration: none; padding: 1px 0; }
+.promo-posts a:hover { text-decoration: underline; }
+.dot-s { width: 8px; height: 8px; border-radius: 50%; flex: none; background: currentColor; padding: 0; border: 0; }
+.dot-s.s-ready, .dot-s.s-approved { background: var(--juniper); }
+.dot-s.s-in_review { background: var(--sky); }
+.dot-s.s-changes_needed { background: var(--oxide); }
+.dot-s.s-draft { background: #a3aa9f; }
+table.promos { min-width: 1000px; }
