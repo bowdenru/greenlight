@@ -16,6 +16,9 @@ Hosted on Vercel (deploys on every push to `main`) with Supabase (database, logi
 2. An Approver opens **Team** in Greenlight → the new login is under "Waiting for access" → name + role → Give access.
 3. To remove someone: Team → Remove access.
 
+## Before a demo
+Run `scripts/reset-demo.sql` in the Supabase SQL editor to put the demo data back to its starting state (staff logins are kept).
+
 ## If something breaks
 1. Open `/api/health`. `database: down` → check the Supabase project isn't paused (free projects pause after a week idle; click Restore).
 2. Check the latest deploy in Vercel; roll back with "Promote to production" on the last good one.
