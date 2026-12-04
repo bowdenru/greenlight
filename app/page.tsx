@@ -15,6 +15,11 @@ export default async function Queue({ searchParams }: { searchParams: Promise<{ 
   const { data: promos } = await sb.from('promotions').select('id, name').order('starts_on');
   const isApprover = profile?.role === 'approver';
   const waiting = (items ?? []).filter((i) => i.status === 'in_review');
+  // Approvers see what needs them first; the Content Manager sees what needs work first.
+  const order = isApprover
+    ? ['in_review', 'approved', 'changes_needed', 'draft', 'ready']
+    : ['changes_needed', 'draft', 'approved', 'in_review', 'ready'];
+  const sorted = [...(items ?? [])].sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
   const counts = Object.fromEntries(Object.keys(STATUS_LABEL).map((s) => [s, (items ?? []).filter((i) => i.status === s).length]));
 
   return (
@@ -28,7 +33,7 @@ export default async function Queue({ searchParams }: { searchParams: Promise<{ 
         <div className="scroll"><table>
           <thead><tr><th>Post or promo</th><th>Post date</th><th>Promotion</th><th>Status</th></tr></thead>
           <tbody>
-            {(items ?? []).map((i) => {
+            {sorted.map((i) => {
               const p = i.promotions as unknown as { name: string; promo_code: string } | null;
               return (
                 <tr key={i.id}>
