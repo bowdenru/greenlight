@@ -86,6 +86,7 @@ after(async () => { await admin?.end(); });
 
 beforeEach(async () => {
   await admin.query('truncate reviews, versions, items, promotions, audit_log restart identity cascade');
+  await admin.query(`do $$ begin if to_regclass('public.mcp_keys') is not null then truncate public.mcp_keys restart identity; end if; end $$`);
 });
 
 test('1. submitting v1 puts the item in review', async () => {
@@ -262,4 +263,45 @@ test('15. signed-out visitors cannot call the database helper functions', async 
   for (const fn of ['my_role()', 'is_approved(1)', 'pending_users()']) {
     await assert.rejects(as(null, (c) => c.query(`select ${fn}`)), /permission denied/i, fn);
   }
+});
+
+// ── Personal Claude connector keys (migration 4) ─────────────────────────
+const anonCall = (sql, args) => as(null, (c) => c.query(sql, args));
+
+test('16. a personal Claude key is shown once, stored only as a hash, and identifies its owner', async () => {
+  const key = (await as(U.cm, (c) => one(c, `select create_mcp_key('Casey laptop') as k`))).k;
+  assert.match(key, /^gl_[0-9a-f]{48}$/);
+  const stored = await admin.query('select * from mcp_keys');
+  assert.equal(stored.rowCount, 1);
+  assert.ok(!JSON.stringify(stored.rows[0]).includes(key.slice(3)), 'the key itself is not stored');
+  const who = (await anonCall('select * from mcp_whoami($1)', [key])).rows[0];
+  assert.deepEqual({ name: who.name, role: who.role }, { name: 'cm', role: 'content_manager' });
+  await assert.rejects(anonCall('select * from mcp_whoami($1)', ['gl_' + '0'.repeat(48)]), /not a valid Greenlight key/i);
+});
+
+test('17. personal keys act as their owner, with only that role’s powers', async () => {
+  const cmKey = (await as(U.cm, (c) => one(c, `select create_mcp_key('cm') as k`))).k;
+  const gmKey = (await as(U.gm, (c) => one(c, `select create_mcp_key('gm') as k`))).k;
+  const item = await newItem();
+  const n = (await anonCall(`select mcp_submit_version($1, $2, 'From Claude', null, true, true, true, true, true) as n`, [cmKey, item.id])).rows[0].n;
+  assert.equal(n, 1);
+  assert.equal((await one(admin, 'select submitted_by from versions where item_id = $1', [item.id])).submitted_by, U.cm);
+  await assert.rejects(anonCall('select mcp_mark_ready($1, $2)', [cmKey, item.id]), /not approved/i);
+  await assert.rejects(anonCall(`select mcp_review($1, $2, 'approved', 'x')`, [cmKey, item.id]), /only an approver/i);
+  await assert.rejects(anonCall(`select mcp_submit_version($1, $2, 'gm', null, true, true, true, true, true)`, [gmKey, item.id]), /only the content manager/i);
+  await anonCall(`select mcp_review($1, $2, 'approved', 'Looks good, from Claude')`, [gmKey, item.id]);
+  assert.equal((await one(admin, 'select reviewer from reviews')).reviewer, U.gm);
+  assert.equal((await anonCall('select mcp_mark_ready($1, $2) as s', [cmKey, item.id])).rows[0].s, 'ready');
+  const listed = (await anonCall('select * from mcp_list_items($1, null)', [gmKey])).rows;
+  assert.equal(listed.length, 1);
+  assert.equal(listed[0].status, 'ready');
+});
+
+test('18. revoked keys stop working; only the owner or an Approver can revoke', async () => {
+  const cmKey = (await as(U.cm, (c) => one(c, `select create_mcp_key('old laptop') as k`))).k;
+  const id = (await one(admin, 'select id from mcp_keys order by id desc limit 1')).id;
+  await assert.rejects(anonCall('select revoke_mcp_key($1)', [id]), /permission denied/i);
+  await as(U.agm, (c) => c.query('select revoke_mcp_key($1)', [id]));
+  await assert.rejects(anonCall('select * from mcp_whoami($1)', [cmKey]), /not a valid Greenlight key|revoked/i);
+  await assert.rejects(anonCall('select * from mcp_list_items($1, null)', [cmKey]), /not a valid Greenlight key|revoked/i);
 });

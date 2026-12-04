@@ -61,6 +61,8 @@ Each line is a check the tests run.
 15. Submitting the exact same version twice within 30 seconds (a double click) is refused.
 16. An Approver gives a new login a role on the Team page; a Content Manager can't; nobody removes their own access.
 17. MCP `list_items` lists items with status and failed checks, for any staff role.
+18. A personal Claude key (Connect to Claude page) is shown once and stored only as a hash; it acts as its owner with only that role's tools (Approvers: `list_items`, `review_version`; Content Manager: `list_items`, `submit_version`, `mark_ready`).
+19. A revoked key stops working; only its owner or an Approver can revoke it.
 
 ## 6. Won't do, and open questions
 

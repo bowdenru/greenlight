@@ -35,3 +35,11 @@
 **Why:** Connecting Supabase's GitHub integration needs the owner to approve a GitHub popup; running the two migration files by hand took one minute and keeps the database's history in the repo.
 
 **Revisit if:** there are more than a few migrations a month, or a second person maintains the app; then connect the integration so merges apply migrations automatically.
+
+## 2026-12-03 · Personal Claude keys, checked by the database
+
+**Decision:** Each person makes their own Claude connection key. The key is stored only as a SHA-256 hash; the MCP server passes it to database functions (`mcp_*`) that check it and run as its owner, so the Greenlight rule, triggers and role checks apply exactly as in the app. The shared `MCP_KEY` connection still works and acts as the Content Manager.
+
+**Why:** A single shared connection would let anyone's Claude act as the Content Manager. Personal keys keep every action tied to a real person and role, and can be revoked one at a time. No service key is needed.
+
+**Revisit if:** Claude connectors at Jellystone move to an organization plan with OAuth sign-in; then replace keys with sign-in.

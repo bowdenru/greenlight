@@ -1,0 +1,257 @@
+
+> greenlight@1.0.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Subtest: posting minimum is 4 a week Apr–Oct and 2 a week Nov–Mar
+ok 1 - posting minimum is 4 a week Apr–Oct and 2 a week Nov–Mar
+  ---
+  duration_ms: 0.724718
+  type: 'test'
+  ...
+# Subtest: month parsing falls back on bad input
+ok 2 - month parsing falls back on bad input
+  ---
+  duration_ms: 1.334997
+  type: 'test'
+  ...
+# Subtest: December 2026 is 5 Sunday-first weeks from Nov 29 to Jan 2
+ok 3 - December 2026 is 5 Sunday-first weeks from Nov 29 to Jan 2
+  ---
+  duration_ms: 0.942317
+  type: 'test'
+  ...
+# Subtest: February 2026 starts on a Sunday and has exactly 4 weeks
+ok 4 - February 2026 starts on a Sunday and has exactly 4 weeks
+  ---
+  duration_ms: 1.196596
+  type: 'test'
+  ...
+# Subtest: months shift across years
+ok 5 - months shift across years
+  ---
+  duration_ms: 0.320112
+  type: 'test'
+  ...
+# Subtest: a week counts posting days, not posts
+ok 6 - a week counts posting days, not posts
+  ---
+  duration_ms: 0.202472
+  type: 'test'
+  ...
+# Subtest: word diff marks added and removed words, keeping the rest
+ok 7 - word diff marks added and removed words, keeping the rest
+  ---
+  duration_ms: 1.380487
+  type: 'test'
+  ...
+# Subtest: identical captions have no changes
+ok 8 - identical captions have no changes
+  ---
+  duration_ms: 0.154807
+  type: 'test'
+  ...
+# Subtest: version changes list the caption, media and every check that flipped
+ok 9 - version changes list the caption, media and every check that flipped
+  ---
+  duration_ms: 0.200696
+  type: 'test'
+  ...
+# Subtest: 1. submitting v1 puts the item in review
+ok 10 - 1. submitting v1 puts the item in review
+  ---
+  duration_ms: 242.009241
+  type: 'test'
+  ...
+# Subtest: 2. an approver approves a fully passed v1, then it can be marked ready
+ok 11 - 2. an approver approves a fully passed v1, then it can be marked ready
+  ---
+  duration_ms: 69.169237
+  type: 'test'
+  ...
+# Subtest: 3. marking an in-review item ready is refused by the database
+ok 12 - 3. marking an in-review item ready is refused by the database
+  ---
+  duration_ms: 56.177277
+  type: 'test'
+  ...
+# Subtest: 4. approving a version with a failed brand check is refused
+ok 13 - 4. approving a version with a failed brand check is refused
+  ---
+  duration_ms: 60.643903
+  type: 'test'
+  ...
+# Subtest: 5. a content manager cannot review
+ok 14 - 5. a content manager cannot review
+  ---
+  duration_ms: 50.727211
+  type: 'test'
+  ...
+# Subtest: 6. an approver cannot approve their own submission
+ok 15 - 6. an approver cannot approve their own submission
+  ---
+  duration_ms: 50.876818
+  type: 'test'
+  ...
+# Subtest: 7. a new version after approval goes back to review and blocks ready
+ok 16 - 7. a new version after approval goes back to review and blocks ready
+  ---
+  duration_ms: 97.865069
+  type: 'test'
+  ...
+# Subtest: 8. versions and reviews can never be changed or deleted, by anyone
+ok 17 - 8. versions and reviews can never be changed or deleted, by anyone
+  ---
+  duration_ms: 60.975451
+  type: 'test'
+  ...
+# Subtest: 8b. nobody can set approved or in_review by hand
+ok 18 - 8b. nobody can set approved or in_review by hand
+  ---
+  duration_ms: 42.540429
+  type: 'test'
+  ...
+# Subtest: 9. promotion ROI and keep/drop
+ok 19 - 9. promotion ROI and keep/drop
+  ---
+  duration_ms: 31.200229
+  type: 'test'
+  ...
+# Subtest: 10. signed-out visitors see no records
+ok 20 - 10. signed-out visitors see no records
+  ---
+  duration_ms: 80.724342
+  type: 'test'
+  ...
+# Subtest: every change is in the audit log
+ok 21 - every change is in the audit log
+  ---
+  duration_ms: 58.674997
+  type: 'test'
+  ...
+# Subtest: 11. a signed-in user with no role sees nothing and can add nothing
+ok 22 - 11. a signed-in user with no role sees nothing and can add nothing
+  ---
+  duration_ms: 57.084055
+  type: 'test'
+  ...
+# Subtest: 12. approving a ready item again keeps it ready; sending it back pulls it out of ready
+ok 23 - 12. approving a ready item again keeps it ready; sending it back pulls it out of ready
+  ---
+  duration_ms: 107.900046
+  type: 'test'
+  ...
+# Subtest: 13. a double-clicked submit does not create a duplicate version
+ok 24 - 13. a double-clicked submit does not create a duplicate version
+  ---
+  duration_ms: 45.840015
+  type: 'test'
+  ...
+# Subtest: 14. approvers give new staff a role; content managers cannot; nobody removes their own access
+ok 25 - 14. approvers give new staff a role; content managers cannot; nobody removes their own access
+  ---
+  duration_ms: 55.742869
+  type: 'test'
+  ...
+# Subtest: 15. signed-out visitors cannot call the database helper functions
+ok 26 - 15. signed-out visitors cannot call the database helper functions
+  ---
+  duration_ms: 36.146619
+  type: 'test'
+  ...
+# Subtest: 16. a personal Claude key is shown once, stored only as a hash, and identifies its owner
+not ok 27 - 16. a personal Claude key is shown once, stored only as a hash, and identifies its owner
+  ---
+  duration_ms: 21.197661
+  type: 'test'
+  location: '/home/claude/greenlight/tests/db.test.mjs:270:1'
+  failureType: 'testCodeFailure'
+  error: 'function create_mcp_key(unknown) does not exist'
+  code: '42883'
+  name: 'error'
+  stack: |-
+    /home/claude/greenlight/node_modules/pg/lib/client.js:694:17
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async one (file:///home/claude/greenlight/tests/db.test.mjs:45:38)
+    async as (file:///home/claude/greenlight/tests/db.test.mjs:34:15)
+    async TestContext.<anonymous> (file:///home/claude/greenlight/tests/db.test.mjs:271:16)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: 17. personal keys act as their owner, with only that role’s powers
+not ok 28 - 17. personal keys act as their owner, with only that role’s powers
+  ---
+  duration_ms: 20.654507
+  type: 'test'
+  location: '/home/claude/greenlight/tests/db.test.mjs:281:1'
+  failureType: 'testCodeFailure'
+  error: 'function create_mcp_key(unknown) does not exist'
+  code: '42883'
+  name: 'error'
+  stack: |-
+    /home/claude/greenlight/node_modules/pg/lib/client.js:694:17
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async one (file:///home/claude/greenlight/tests/db.test.mjs:45:38)
+    async as (file:///home/claude/greenlight/tests/db.test.mjs:34:15)
+    async TestContext.<anonymous> (file:///home/claude/greenlight/tests/db.test.mjs:282:18)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: 18. revoked keys stop working; only the owner or an Approver can revoke
+not ok 29 - 18. revoked keys stop working; only the owner or an Approver can revoke
+  ---
+  duration_ms: 20.928345
+  type: 'test'
+  location: '/home/claude/greenlight/tests/db.test.mjs:299:1'
+  failureType: 'testCodeFailure'
+  error: 'function create_mcp_key(unknown) does not exist'
+  code: '42883'
+  name: 'error'
+  stack: |-
+    /home/claude/greenlight/node_modules/pg/lib/client.js:694:17
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async one (file:///home/claude/greenlight/tests/db.test.mjs:45:38)
+    async as (file:///home/claude/greenlight/tests/db.test.mjs:34:15)
+    async TestContext.<anonymous> (file:///home/claude/greenlight/tests/db.test.mjs:300:18)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: database errors become sentences staff can act on
+ok 30 - database errors become sentences staff can act on
+  ---
+  duration_ms: 0.946455
+  type: 'test'
+  ...
+# Subtest: the server password comes from the Authorization header or ?key=
+ok 31 - the server password comes from the Authorization header or ?key=
+  ---
+  duration_ms: 22.276046
+  type: 'test'
+  ...
+# Subtest: a wrong, missing or unset password is refused
+ok 32 - a wrong, missing or unset password is refused
+  ---
+  duration_ms: 0.258168
+  type: 'test'
+  ...
+# Subtest: changing tools are for the Content Manager only; anyone on staff can list
+ok 33 - changing tools are for the Content Manager only; anyone on staff can list
+  ---
+  duration_ms: 0.574796
+  type: 'test'
+  ...
+# Subtest: the server password can also be the last part of the path (/api/mcp/<key>)
+ok 34 - the server password can also be the last part of the path (/api/mcp/<key>)
+  ---
+  duration_ms: 0.969296
+  type: 'test'
+  ...
+1..34
+# tests 34
+# suites 0
+# pass 31
+# fail 3
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1570.966019

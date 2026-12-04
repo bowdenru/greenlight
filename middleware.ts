@@ -23,4 +23,4 @@ export async function middleware(req: NextRequest) {
   return res;
 }
 
-export const config = { matcher: ['/((?!api/|_next/|\.well-known/|favicon.ico).*)'] };
+export const config = { matcher: ['/((?!api/|_next/|\.well-known/|favicon.ico|manifest.webmanifest|icon|apple-touch-icon).*)'] };

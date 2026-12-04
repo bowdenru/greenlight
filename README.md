@@ -11,6 +11,12 @@
 ## Running it
 Hosted on Vercel (deploys on every push to `main`) with Supabase (database, login, Row Level Security). Database changes are new files in `supabase/migrations`, run in order in the Supabase SQL editor after the pull request is merged (see DECISIONS.md). Demo data only.
 
+## Installing it as an app
+Chrome or Edge: open the site → the install icon in the address bar (or ⋮ → Install Greenlight). Safari on a Mac: File → Add to Dock. It gets its own icon and window.
+
+## Connecting someone's own Claude
+In Greenlight → **Claude** → Make my Claude connection → copy the address → in Claude: Settings → Connectors → Add custom connector. It acts as that person, with their role only. Revoke it on the same page.
+
 ## Adding staff
 1. Supabase → Authentication → Add user (their email, a temporary password, Auto Confirm).
 2. An Approver opens **Team** in Greenlight → the new login is under "Waiting for access" → name + role → Give access.

@@ -203,3 +203,27 @@ td.nowrap { white-space: nowrap; }
 .cal-add { position: absolute; top: 6px; right: 6px; font-size: 11px; font-weight: 600; text-decoration: none; color: var(--sky); padding: 2px 6px; border-radius: 4px; opacity: 0; }
 .cal-day:hover .cal-add, .cal-add:focus-visible { opacity: 1; background: var(--sky-soft); }
 @media (hover: none) { .cal-add { opacity: .8; } }
+
+/* What changed between versions */
+.changes { margin: 12px 0; padding: 12px 14px; background: #f3f5f0; border: 1px solid var(--line); border-radius: 8px; font-size: 14px; display: grid; gap: 4px; }
+.diff { margin: 4px 0; font-size: 15px; line-height: 1.6; }
+.diff ins { background: var(--juniper-soft); color: #1f4d31; text-decoration: none; border-radius: 3px; padding: 0 2px; }
+.diff del { background: var(--oxide-soft); color: #7d2f1d; border-radius: 3px; padding: 0 2px; }
+.flip-pass { color: var(--juniper); font-weight: 600; }
+.flip-fail { color: var(--oxide); font-weight: 600; }
+
+.promo-posts { font-size: 13px; max-width: 220px; }
+.promo-posts a { display: flex; align-items: center; gap: 6px; text-decoration: none; padding: 1px 0; }
+.promo-posts a:hover { text-decoration: underline; }
+.dot-s { width: 8px; height: 8px; border-radius: 50%; flex: none; background: currentColor; padding: 0; border: 0; }
+.dot-s.s-ready, .dot-s.s-approved { background: var(--juniper); }
+.dot-s.s-in_review { background: var(--sky); }
+.dot-s.s-changes_needed { background: var(--oxide); }
+.dot-s.s-draft { background: #a3aa9f; }
+table.promos { min-width: 1000px; }
+
+/* Connect to Claude */
+.keybox { border-color: var(--juniper); }
+.keyline { display: flex; gap: 8px; align-items: center; margin: 10px 0; }
+.keyline code { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 13px; background: #f1f3ee; border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
+.steps { margin: 8px 0 0; padding-left: 20px; font-size: 14px; display: grid; gap: 6px; }

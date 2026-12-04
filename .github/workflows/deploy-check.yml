@@ -1,0 +1,34 @@
+name: deploy check
+# Test the real site Vercel deployed: production after every merge (and the pull request's preview
+# when VERCEL_BYPASS is set; Vercel's Deployment Protection hides previews from robots otherwise).
+# It waits until that exact commit is the one answering, then runs scripts/smoke.mjs.
+on:
+  push: { branches: [main] }
+  pull_request:
+  workflow_dispatch:
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Pick the address and the commit to wait for
+        env: { HAS_BYPASS: "${{ secrets.VERCEL_BYPASS != '' }}" }
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ] && [ "$HAS_BYPASS" != "true" ]; then
+            echo "SKIP=1" >> "$GITHUB_ENV"; echo "Previews are protected; this runs on production after the merge."
+          elif [ "${{ github.event_name }}" = "pull_request" ]; then
+            slug=$(echo "${{ github.head_ref }}" | tr '[:upper:]' '[:lower:]' | sed 's#[^a-z0-9]#-#g')
+            echo "GL_URL=https://greenlight-git-${slug}-greenlight12.vercel.app" >> "$GITHUB_ENV"
+            sha="${{ github.event.pull_request.head.sha }}"
+          else
+            echo "GL_URL=https://greenlight-beta-ten.vercel.app" >> "$GITHUB_ENV"
+            sha="${{ github.sha }}"
+          fi
+          echo "GL_EXPECT_VERSION=${sha:0:7}" >> "$GITHUB_ENV"
+      - if: env.SKIP != '1'
+        run: node scripts/smoke.mjs
+        env:
+          GL_MCP_KEY: ${{ secrets.GL_MCP_KEY }}
+          GL_BYPASS: ${{ secrets.VERCEL_BYPASS }}

@@ -5,7 +5,13 @@ export const TOOL_ROLES = {
   list_items: ['content_manager', 'approver'],
   submit_version: ['content_manager'],
   mark_ready: ['content_manager'],
+  review_version: ['approver'],
 };
+
+/** Personal keys (made on the Connect to Claude page) start with gl_ and act as their owner. */
+export function isPersonalKey(key) {
+  return typeof key === 'string' && /^gl_[0-9a-f]{48}$/.test(key);
+}
 
 /** The server password an AI client sends: "Authorization: Bearer <key>", "?key=<key>", or /api/mcp/<key>. */
 export function keyFromRequest(req) {
