@@ -1,3 +1,4 @@
+import { Flash } from '../components/Flash';
 import { redirect } from 'next/navigation';
 import { me } from '../lib/supabase';
 import { giveAccess, removeAccess } from '../actions';
@@ -18,8 +19,8 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ e
     <>
       <h1>Team</h1>
       <p className="sub">Approvers (GM, AGM, Ops) approve. The Content Manager builds and submits.</p>
-      {error && <div className="error">{error}</div>}
-      {ok && <div className="ok">{ok}</div>}
+      {error && <Flash kind="error">{error}</Flash>}
+      {ok && <Flash kind="ok">{ok}</Flash>}
 
       <h2>Waiting for access</h2>
       {(pending ?? []).length === 0 && <div className="card muted">No one is waiting. New staff appear here after a login is created for them.</div>}

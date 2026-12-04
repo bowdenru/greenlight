@@ -1,3 +1,4 @@
+import { Flash } from '../../components/Flash';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { me, CHECKS } from '../../lib/supabase';
@@ -53,8 +54,8 @@ export default async function Item({ params, searchParams }: {
         {[item.platforms, item.post_on && `Posts ${new Date(item.post_on + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' })}`, promo && `${promo.name} (${promo.promo_code})`]
           .filter(Boolean).join('  ·  ')}
       </p>
-      {error && <div className="error" role="alert"><strong>Refused.</strong> {error}</div>}
-      {ok && <div className="ok" role="status">{ok}</div>}
+      {error && <Flash kind="error"><strong>Refused.</strong> {error}</Flash>}
+      {ok && <Flash kind="ok">{ok}</Flash>}
 
       <div className="item-layout">
         <div>

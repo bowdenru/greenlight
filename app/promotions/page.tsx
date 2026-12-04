@@ -1,3 +1,4 @@
+import { Flash } from '../components/Flash';
 import { me } from '../lib/supabase';
 import { SubmitButton } from '../components/SubmitButton';
 import { createPromotion, enterResults } from '../actions';
@@ -39,8 +40,8 @@ export default async function Promotions({ searchParams }: { searchParams: Promi
         <div className={earned < spent ? 'loss' : ''}>Net<b>{earned - spent < 0 ? '−' : ''}{money(Math.abs(earned - spent))}</b></div>
         <div className={done.some((r) => r.verdict === 'drop') ? 'loss' : ''}>To drop next year<b>{done.filter((r) => r.verdict === 'drop').length}</b></div>
       </div>
-      {error && <div className="error">{error}</div>}
-      {ok && <div className="ok">{ok}</div>}
+      {error && <Flash kind="error">{error}</Flash>}
+      {ok && <Flash kind="ok">{ok}</Flash>}
       <div className="scroll"><table className="promos">
         <thead><tr><th>Promotion</th><th>Runs</th><th>Ad spend and revenue</th><th>Return</th><th>Verdict</th></tr></thead>
         <tbody>

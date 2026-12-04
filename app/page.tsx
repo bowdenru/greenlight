@@ -1,3 +1,4 @@
+import { Flash } from './components/Flash';
 import Link from 'next/link';
 import { SubmitButton } from './components/SubmitButton';
 import { StatusSign } from './components/StatusSign';
@@ -59,7 +60,7 @@ export default async function Queue({ searchParams }: { searchParams: Promise<{ 
           ? 'Open a post, check the photo and the brand list, then approve it or send it back with a note.'
           : 'Fix what was sent back, finish your drafts, and mark approved posts ready to post.'}
       </p>
-      {error && <div className="error">{error}</div>}
+      {error && <Flash kind="error">{error}</Flash>}
 
       {upcoming.length > 0 && (
         <>
