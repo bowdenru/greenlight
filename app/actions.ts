@@ -2,9 +2,10 @@
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { userClient, CHECKS } from './lib/supabase';
+import { friendly } from './lib/friendly.mjs';
 
 const back = (path: string, msg: string, kind: 'error' | 'ok' = 'error') =>
-  redirect(`${path}?${kind}=${encodeURIComponent(msg)}`);
+  redirect(`${path}?${kind}=${encodeURIComponent(kind === 'error' ? friendly(msg) : msg)}`);
 
 export async function signIn(form: FormData) {
   const sb = await userClient();
@@ -20,7 +21,7 @@ export async function createItem(form: FormData) {
   const sb = await userClient();
   const promo = String(form.get('promotion_id') ?? '');
   const { data, error } = await sb.from('items').insert({
-    title: String(form.get('title') ?? '').trim(),
+    title: String(form.get('title') ?? '').trim() || null,
     platforms: String(form.get('platforms') ?? ''),
     post_on: String(form.get('post_on') ?? '') || null,
     promotion_id: promo ? Number(promo) : null,

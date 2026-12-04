@@ -25,7 +25,7 @@ export default async function Queue({ searchParams }: { searchParams: Promise<{ 
       </p>
       {error && <div className="error">{error}</div>}
       <div className="grid">
-        <table>
+        <div className="scroll"><table>
           <thead><tr><th>Post or promo</th><th>Post date</th><th>Promotion</th><th>Status</th></tr></thead>
           <tbody>
             {(items ?? []).map((i) => {
@@ -41,7 +41,7 @@ export default async function Queue({ searchParams }: { searchParams: Promise<{ 
             })}
             {!items?.length && <tr><td colSpan={4} className="muted">Nothing yet.</td></tr>}
           </tbody>
-        </table>
+        </table></div>
         {profile?.role === 'content_manager' ? (
           <form action={createItem} className="card">
             <strong>New post or promo</strong>

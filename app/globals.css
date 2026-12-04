@@ -49,3 +49,17 @@ button.link { background: none; color: #fff; padding: 0; font-weight: 400; opaci
 .grid { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; }
 @media (max-width: 760px) { .grid, .row { grid-template-columns: 1fr; } }
 button:disabled { opacity: .6; cursor: progress; }
+.scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 12px; }
+.scroll table { min-width: 560px; }
+table.promos { min-width: 760px; }
+form.inline { display: flex; gap: 6px; align-items: center; }
+form.inline input { min-width: 96px; }
+.top { flex-wrap: wrap; gap: 10px; }
+.top nav { flex-wrap: wrap; gap: 14px; }
+@media (max-width: 640px) {
+  .top { padding: 12px 16px; }
+  .top nav { gap: 12px; font-size: 14px; }
+  .who { flex-basis: 100%; order: 9; }
+  main { margin: 18px auto; padding: 0 14px; }
+  h1 { font-size: 22px; }
+}
