@@ -48,7 +48,7 @@ export default async function Promotions({ searchParams }: { searchParams: Promi
           {(rows ?? []).map((r) => (
             <tr key={r.id}>
               <td><strong>{r.name}</strong><div className="muted">{r.promo_code}</div></td>
-              <td className="muted">{shortDate(r.starts_on)} to {shortDate(r.ends_on)}</td>
+              <td className="muted nowrap">{shortDate(r.starts_on)} to {shortDate(r.ends_on)}</td>
               <td>
                 <form action={enterResults} className="inline">
                   <input type="hidden" name="id" value={r.id} />

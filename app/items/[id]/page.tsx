@@ -72,7 +72,7 @@ export default async function Item({ params, searchParams }: {
                   <span className="muted">{name(v.submitted_by)}, {when(v.submitted_at)}</span>
                 </div>
                 {isLatest && <Media url={v.media_url} />}
-                {!isLatest && v.media_url && <a className="media-link" href={v.media_url} target="_blank" rel="noreferrer">Media for version {v.number}</a>}
+                {!isLatest && v.media_url && <a className="media-link" href={v.media_url} target="_blank" rel="noreferrer">Open the photo or video for version {v.number}</a>}
                 <p style={{ fontSize: 17, margin: '8px 0' }}>{v.caption || <span className="muted">No caption</span>}</p>
                 <ul className="checks" aria-label="Brand checklist">
                   {CHECKS.map(([k, label]) => <li key={k} className={v[k] ? 'pass' : 'fail'}>{label}</li>)}

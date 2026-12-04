@@ -41,7 +41,7 @@ export default async function Queue({ searchParams }: { searchParams: Promise<{ 
   const t = today();
   const in14 = new Date(Date.now() + 14 * 864e5).toLocaleDateString('en-CA', { timeZone: TZ });
   const upcoming = items.filter((i) => !!i.post_on && i.post_on >= t && i.post_on <= in14);
-  const tone = (s: string) => (s === 'ready' ? 'go' : s === 'changes_needed' || s === 'draft' ? 'stop' : 'wait');
+  const tone = (s: string) => (s === 'ready' || s === 'approved' ? 'go' : s === 'changes_needed' || s === 'draft' ? 'stop' : 'wait');
 
   const headline = isApprover
     ? mine.length === 0 ? 'Nothing needs your sign-off' : `${mine.length} ${mine.length === 1 ? 'post needs' : 'posts need'} your sign-off`
@@ -80,15 +80,15 @@ export default async function Queue({ searchParams }: { searchParams: Promise<{ 
         </>
       )}
 
+      <nav className="chips" aria-label="Filter">
+        {chips.map(([key, label, n]) => (
+          <Link key={key} href={key === 'needs' ? '/' : `/?show=${key}`} className="chip" aria-current={filter === key ? 'true' : undefined}>
+            {label}<span>{n}</span>
+          </Link>
+        ))}
+      </nav>
       <div className="layout">
         <section aria-label="Posts and promos">
-          <nav className="chips" aria-label="Filter">
-            {chips.map(([key, label, n]) => (
-              <Link key={key} href={key === 'needs' ? '/' : `/?show=${key}`} className="chip" aria-current={filter === key ? 'true' : undefined}>
-                {label}<span>{n}</span>
-              </Link>
-            ))}
-          </nav>
           <div className="list">
             {shown.map((i) => {
               const p = i.post_on ? dayParts(i.post_on) : null;

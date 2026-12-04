@@ -29,8 +29,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             {profile && (
               <nav aria-label="Main">
                 <NavLinks approver={profile.role === 'approver'} />
-                <form action="/auth/signout" method="post"><button className="link">Sign out</button></form>
                 <span className="who">{profile.name}, {profile.role === 'approver' ? 'Approver' : 'Content Manager'}</span>
+                <form action="/auth/signout" method="post"><button className="link">Sign out</button></form>
               </nav>
             )}
           </div>

@@ -170,3 +170,6 @@ button:active { transform: translateY(1px); }
 .flash .x:hover { opacity: 1; filter: none; }
 .flash.leaving { opacity: 0; transition: opacity .4s; }
 kbd { font: 600 12px var(--body); background: var(--paper); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 1px 5px; color: var(--muted); }
+.media-fallback { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin: 12px 0; padding: 14px 16px; border: 1px dashed #b9c0b3; border-radius: 8px; color: var(--muted); font-size: 14px; background: #f3f5f0; }
+.media-fallback a { font-weight: 600; color: var(--sky); }
+td.nowrap { white-space: nowrap; }

@@ -1,14 +1,25 @@
+'use client';
+import { useState } from 'react';
+
 // Shows the photo or video an Approver is signing off on, when the link points straight at one.
-// Other links (a Drive folder, a Canva page) show as a plain link.
+// If the file can't be loaded (a private Drive link, a typo), it says so and offers the link.
 export function Media({ url }: { url: string | null }) {
-  if (!url) return <p className="muted">No media link on this version.</p>;
+  const [broken, setBroken] = useState(false);
+  if (!url) return <p className="muted">No photo or video linked on this version.</p>;
   const clean = url.split('?')[0].toLowerCase();
-  if (/\.(png|jpe?g|webp|gif|avif)$/.test(clean)) {
+  const isImage = /\.(png|jpe?g|webp|gif|avif)$/.test(clean);
+  const isVideo = /\.(mp4|mov|webm|m4v)$/.test(clean);
+  if (broken || (!isImage && !isVideo)) {
+    return (
+      <div className="media-fallback">
+        <span>{broken ? 'This file couldn’t be shown here. It may be private or moved.' : 'Preview not available for this link.'}</span>
+        <a href={url} target="_blank" rel="noreferrer">Open the file</a>
+      </div>
+    );
+  }
+  if (isImage) {
     // eslint-disable-next-line @next/next/no-img-element
-    return <a href={url} target="_blank" rel="noreferrer"><img className="media" src={url} alt="The photo submitted with this version" /></a>;
+    return <img className="media" src={url} alt="The photo submitted with this version" onError={() => setBroken(true)} />;
   }
-  if (/\.(mp4|mov|webm|m4v)$/.test(clean)) {
-    return <video className="media" src={url} controls playsInline preload="metadata" />;
-  }
-  return <a className="media-link" href={url} target="_blank" rel="noreferrer">Open the media: {url}</a>;
+  return <video className="media" src={url} controls playsInline preload="metadata" onError={() => setBroken(true)} />;
 }
