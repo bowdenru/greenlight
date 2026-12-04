@@ -1,7 +1,7 @@
 /* Greenlight · "Trailhead"
    Park-sign brown and routed cream from the entrance signs; color only where it means something:
    juniper = go / ready, Zion sky = in review, canyon oxide = changes needed.
-   Type from the Jellystone 2027 brand guide: Luckiest Guy (wordmark only), Barlow Condensed, Barlow. */
+   Type from the Jellystone 2027 brand guide: Barlow Condensed (headings, wordmark) and Barlow (text). */
 :root {
   --sign: #4a3426; --sign-deep: #3a281d; --routed: #f1e6cc;
   --sage: #e6e9e1; --paper: #fbfbf8; --ink: #1f241f; --muted: #5a6258; --line: #d3d8cd;
@@ -23,7 +23,7 @@ a { color: inherit; }
 .top { background: var(--sign); color: var(--routed); border-bottom: 4px solid var(--sign-deep); }
 .top-inner { max-width: 1080px; margin: 0 auto; padding: 14px 20px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; }
-.wordmark { font-family: 'Luckiest Guy', var(--display); font-size: 30px; line-height: 1; letter-spacing: .5px; color: var(--routed); text-shadow: 0 2px 0 var(--sign-deep); }
+.wordmark { font-family: var(--display); font-weight: 700; font-size: 30px; line-height: 1; letter-spacing: .01em; color: var(--routed); }
 .place { font-family: var(--display); font-size: 15px; opacity: .85; line-height: 1.1; }
 .lamp { width: 14px; height: 14px; border-radius: 50%; background: #5fd17a; box-shadow: 0 0 0 3px var(--sign-deep), 0 0 14px #5fd17a; flex: none; }
 .top nav { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-family: var(--display); font-size: 18px; }
