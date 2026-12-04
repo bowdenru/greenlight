@@ -24,7 +24,7 @@ export default async function Promotions({ searchParams }: { searchParams: Promi
       </p>
       {error && <div className="error">{error}</div>}
       {ok && <div className="ok">{ok}</div>}
-      <table>
+      <div className="scroll"><table className="promos">
         <thead><tr><th>Promotion</th><th>Runs</th><th>Ad spend</th><th>Revenue (Connect &amp; Go)</th><th>ROI</th><th>Verdict</th></tr></thead>
         <tbody>
           {(rows ?? []).map((r) => (
@@ -32,7 +32,7 @@ export default async function Promotions({ searchParams }: { searchParams: Promi
               <td><strong>{r.name}</strong><div className="muted">{r.promo_code}</div></td>
               <td className="muted">{r.starts_on} → {r.ends_on}</td>
               <td colSpan={2}>
-                <form action={enterResults} style={{ display: 'flex', gap: 6 }}>
+                <form action={enterResults} className="inline">
                   <input type="hidden" name="id" value={r.id} />
                   <input name="ad_spend" type="number" step="0.01" defaultValue={r.ad_spend} aria-label="Ad spend" />
                   <input name="revenue" type="number" step="0.01" defaultValue={r.revenue ?? ''} placeholder="revenue" aria-label="Revenue" />
@@ -45,7 +45,7 @@ export default async function Promotions({ searchParams }: { searchParams: Promi
           ))}
           {!rows?.length && <tr><td colSpan={6} className="muted">No promotions yet.</td></tr>}
         </tbody>
-      </table>
+      </table></div>
 
       <h2>Add a promotion</h2>
       <form action={createPromotion} className="card">
