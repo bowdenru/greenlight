@@ -1,0 +1,140 @@
+
+> greenlight@1.0.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Subtest: 1. submitting v1 puts the item in review
+ok 1 - 1. submitting v1 puts the item in review
+  ---
+  duration_ms: 183.34355
+  type: 'test'
+  ...
+# Subtest: 2. an approver approves a fully passed v1, then it can be marked ready
+ok 2 - 2. an approver approves a fully passed v1, then it can be marked ready
+  ---
+  duration_ms: 74.786249
+  type: 'test'
+  ...
+# Subtest: 3. marking an in-review item ready is refused by the database
+ok 3 - 3. marking an in-review item ready is refused by the database
+  ---
+  duration_ms: 63.054187
+  type: 'test'
+  ...
+# Subtest: 4. approving a version with a failed brand check is refused
+ok 4 - 4. approving a version with a failed brand check is refused
+  ---
+  duration_ms: 84.58381
+  type: 'test'
+  ...
+# Subtest: 5. a content manager cannot review
+ok 5 - 5. a content manager cannot review
+  ---
+  duration_ms: 57.024732
+  type: 'test'
+  ...
+# Subtest: 6. an approver cannot approve their own submission
+ok 6 - 6. an approver cannot approve their own submission
+  ---
+  duration_ms: 78.39747
+  type: 'test'
+  ...
+# Subtest: 7. a new version after approval goes back to review and blocks ready
+ok 7 - 7. a new version after approval goes back to review and blocks ready
+  ---
+  duration_ms: 132.423797
+  type: 'test'
+  ...
+# Subtest: 8. versions and reviews can never be changed or deleted, by anyone
+ok 8 - 8. versions and reviews can never be changed or deleted, by anyone
+  ---
+  duration_ms: 66.780416
+  type: 'test'
+  ...
+# Subtest: 8b. nobody can set approved or in_review by hand
+ok 9 - 8b. nobody can set approved or in_review by hand
+  ---
+  duration_ms: 67.398644
+  type: 'test'
+  ...
+# Subtest: 9. promotion ROI and keep/drop
+ok 10 - 9. promotion ROI and keep/drop
+  ---
+  duration_ms: 35.543221
+  type: 'test'
+  ...
+# Subtest: 10. signed-out visitors see no records
+ok 11 - 10. signed-out visitors see no records
+  ---
+  duration_ms: 84.851013
+  type: 'test'
+  ...
+# Subtest: every change is in the audit log
+ok 12 - every change is in the audit log
+  ---
+  duration_ms: 62.463558
+  type: 'test'
+  ...
+# Subtest: 11. a signed-in user with no role sees nothing and can add nothing
+ok 13 - 11. a signed-in user with no role sees nothing and can add nothing
+  ---
+  duration_ms: 54.317054
+  type: 'test'
+  ...
+# Subtest: 12. approving a ready item again keeps it ready; sending it back pulls it out of ready
+ok 14 - 12. approving a ready item again keeps it ready; sending it back pulls it out of ready
+  ---
+  duration_ms: 117.080698
+  type: 'test'
+  ...
+# Subtest: 13. a double-clicked submit does not create a duplicate version
+ok 15 - 13. a double-clicked submit does not create a duplicate version
+  ---
+  duration_ms: 51.963369
+  type: 'test'
+  ...
+# Subtest: 14. approvers give new staff a role; content managers cannot; nobody removes their own access
+ok 16 - 14. approvers give new staff a role; content managers cannot; nobody removes their own access
+  ---
+  duration_ms: 76.074427
+  type: 'test'
+  ...
+# Subtest: 15. signed-out visitors cannot call the database helper functions
+ok 17 - 15. signed-out visitors cannot call the database helper functions
+  ---
+  duration_ms: 43.076274
+  type: 'test'
+  ...
+# Subtest: the server password comes from the Authorization header or ?key=
+ok 18 - the server password comes from the Authorization header or ?key=
+  ---
+  duration_ms: 23.729781
+  type: 'test'
+  ...
+# Subtest: a wrong, missing or unset password is refused
+ok 19 - a wrong, missing or unset password is refused
+  ---
+  duration_ms: 0.133224
+  type: 'test'
+  ...
+# Subtest: both tools are for the Content Manager only
+ok 20 - both tools are for the Content Manager only
+  ---
+  duration_ms: 0.636003
+  type: 'test'
+  ...
+# Subtest: the server password can also be the last part of the path (/api/mcp/<key>)
+ok 21 - the server password can also be the last part of the path (/api/mcp/<key>)
+  ---
+  duration_ms: 0.434508
+  type: 'test'
+  ...
+1..21
+# tests 21
+# suites 0
+# pass 21
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1506.949757
