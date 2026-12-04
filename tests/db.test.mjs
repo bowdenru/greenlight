@@ -203,3 +203,63 @@ test('every change is in the audit log', async () => {
   const { rows } = await admin.query(`select action from audit_log order by id`);
   assert.deepEqual(rows.map((r) => r.action), ['item created', 'version submitted', 'review: approved', 'status: ready']);
 });
+
+// ── Hardening for real use (migration 3) ─────────────────────────────────
+const STRANGER = '00000000-0000-0000-0000-0000000000f1';
+async function ensureStranger() {
+  await admin.query(`insert into auth.users (id, email) values ($1, 'stranger@example.com') on conflict do nothing`, [STRANGER]);
+  await admin.query(`delete from profiles where id = $1`, [STRANGER]);
+}
+
+test('11. a signed-in user with no role sees nothing and can add nothing', async () => {
+  await ensureStranger();
+  const item = await newItem();
+  await submit(item.id);
+  const counts = await as(STRANGER, async (c) => {
+    const out = {};
+    for (const t of ['items', 'versions', 'reviews', 'promotions', 'profiles', 'audit_log']) {
+      out[t] = (await c.query(`select count(*)::int n from ${t}`)).rows[0].n;
+    }
+    return out;
+  });
+  assert.deepEqual(counts, { items: 0, versions: 0, reviews: 0, promotions: 0, profiles: 0, audit_log: 0 });
+  await assert.rejects(as(STRANGER, (c) => c.query(`insert into promotions (name, promo_code, starts_on, ends_on) values ('x','X1','2026-01-01','2026-01-14')`)));
+});
+
+test('12. approving a ready item again keeps it ready; sending it back pulls it out of ready', async () => {
+  const item = await newItem();
+  const v = await submit(item.id);
+  await review(v.id, 'approved');
+  await markReady(item.id);
+  await review(v.id, 'approved', U.agm);
+  assert.equal(await status(item.id), 'ready');
+  await review(v.id, 'changes_needed', U.agm);
+  assert.equal(await status(item.id), 'changes_needed');
+  await assert.rejects(markReady(item.id), /not approved/i);
+});
+
+test('13. a double-clicked submit does not create a duplicate version', async () => {
+  const item = await newItem();
+  await submit(item.id);
+  await assert.rejects(submit(item.id), /already submitted/i);
+  const { rows } = await admin.query('select count(*)::int n from versions where item_id = $1', [item.id]);
+  assert.equal(rows[0].n, 1);
+});
+
+test('14. approvers give new staff a role; content managers cannot; nobody removes their own access', async () => {
+  await ensureStranger();
+  const pending = await as(U.gm, async (c) => (await c.query('select email from pending_users()')).rows.map((r) => r.email));
+  assert.ok(pending.includes('stranger@example.com'));
+  await assert.rejects(as(U.cm, (c) => c.query(`select set_role($1, 'Sneaky', 'approver')`, [STRANGER])), /only an approver/i);
+  await as(U.gm, (c) => c.query(`select set_role($1, 'Heather (Ops)', 'approver')`, [STRANGER]));
+  assert.equal((await one(admin, 'select role from profiles where id = $1', [STRANGER])).role, 'approver');
+  await assert.rejects(as(U.gm, (c) => c.query(`select remove_access($1)`, [U.gm])), /own access/i);
+  await as(U.gm, (c) => c.query(`select remove_access($1)`, [STRANGER]));
+  assert.equal((await admin.query('select 1 from profiles where id = $1', [STRANGER])).rowCount, 0);
+});
+
+test('15. signed-out visitors cannot call the database helper functions', async () => {
+  for (const fn of ['my_role()', 'is_approved(1)', 'pending_users()']) {
+    await assert.rejects(as(null, (c) => c.query(`select ${fn}`)), /permission denied/i, fn);
+  }
+});
