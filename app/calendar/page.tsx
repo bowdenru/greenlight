@@ -64,11 +64,12 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
                 return (
                   <div key={d} role="gridcell" className={`cal-day${inMonth(d) ? '' : ' other'}${d === today ? ' today' : ''}`}>
                     <div className="cal-date">{Number(d.slice(8))}</div>
-                    {dayPromos.map((p) => {
+                    {lanes.map((p) => {
+                      if (p.starts_on > d || p.ends_on < d) return <div key={p.id} className="band empty" aria-hidden="true">{'\u00a0'}</div>;
                       const label = p.starts_on === d || col === 0;
                       return (
                         <div key={p.id} className={`band${p.starts_on === d ? ' start' : ''}${p.ends_on === d ? ' end' : ''}`} style={{ background: tint(p) }} title={`${p.name} (${p.promo_code}), ${p.starts_on} to ${p.ends_on}`}>
-                          {label ? p.name : ' '}
+                          {label ? p.name : '\u00a0'}
                         </div>
                       );
                     })}
