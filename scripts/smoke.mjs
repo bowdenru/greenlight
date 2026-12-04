@@ -4,6 +4,10 @@
 const base = (process.env.GL_URL ?? '').replace(/\/$/, '');
 if (!base) throw new Error('Set GL_URL');
 const results = [];
+// Vercel previews sit behind Deployment Protection; its bypass secret lets this script through.
+const bypass = process.env.GL_BYPASS ? { 'x-vercel-protection-bypass': process.env.GL_BYPASS } : {};
+const _fetch = globalThis.fetch;
+globalThis.fetch = (url, opts = {}) => _fetch(url, { ...opts, headers: { ...bypass, ...(opts.headers ?? {}) } });
 const check = (name, pass, detail = '') => {
   results.push({ name, pass });
   console.log(`${pass ? '✓' : '✗'} ${name}${detail ? ` — ${detail}` : ''}`);
