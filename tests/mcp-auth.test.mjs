@@ -20,8 +20,14 @@ test('a wrong, missing or unset password is refused', () => {
   assert.equal(keyMatches('', ''), false);
 });
 
-test('both tools are for the Content Manager only', () => {
-  assert.deepEqual(TOOL_ROLES, { submit_version: ['content_manager'], mark_ready: ['content_manager'] });
+test('changing tools are for the Content Manager only; anyone on staff can list', () => {
+  assert.deepEqual(TOOL_ROLES, {
+    list_items: ['content_manager', 'approver'],
+    submit_version: ['content_manager'],
+    mark_ready: ['content_manager'],
+  });
+  assert.equal(toolAllowed('list_items', 'approver'), true);
+  assert.equal(toolAllowed('list_items', null), false);
   assert.equal(toolAllowed('submit_version', 'content_manager'), true);
   assert.equal(toolAllowed('mark_ready', 'approver'), false);
   assert.equal(toolAllowed('submit_version', null), false);

@@ -23,6 +23,19 @@ const checkProps = Object.fromEntries(
 
 const TOOLS = [
   {
+    name: 'list_items',
+    title: 'List posts and promos',
+    description:
+      'List Greenlight posts and promos with their item number, status, post date and latest version. ' +
+      'Optionally filter by status: draft, in_review, changes_needed, approved, ready. Read-only.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        status: { type: 'string', enum: ['draft', 'in_review', 'changes_needed', 'approved', 'ready'] },
+      },
+    },
+  },
+  {
     name: 'submit_version',
     title: 'Submit a new version for review',
     description:
@@ -82,6 +95,22 @@ async function callTool(name: string, args: Record<string, unknown>) {
     return text(`Refused by Greenlight: the MCP server acts as a ${me.role ?? 'user with no role'}, and ${name} is only for ${TOOL_ROLES[name as keyof typeof TOOL_ROLES].join(', ')}.`, true);
   }
   const sb = tokenClient(me.token);
+
+  if (name === 'list_items') {
+    let q = sb.from('items').select('id, title, status, post_on, platforms, versions(number, caption, check_real_photos, check_no_closed, check_brand, check_legal, check_safe_area)').order('post_on', { ascending: true });
+    if (args.status) q = q.eq('status', String(args.status));
+    const { data, error } = await q;
+    if (error) return text(`Refused by Greenlight: ${error.message}`, true);
+    if (!data?.length) return text('No items match.');
+    const lines = data.map((i) => {
+      const vs = (i.versions ?? []) as { number: number; caption: string; [k: string]: unknown }[];
+      const latest = vs.sort((a, b) => b.number - a.number)[0];
+      const failed = latest ? CHECKS.filter(([k]) => !latest[k]).map(([, l]) => l) : [];
+      return `#${i.id} ${i.title} · ${i.status}${i.post_on ? ` · posts ${i.post_on}` : ''}` +
+        (latest ? ` · latest v${latest.number}: "${latest.caption}"${failed.length ? ` · failed checks: ${failed.join('; ')}` : ''}` : ' · no versions yet');
+    });
+    return text(lines.join('\n'));
+  }
 
   if (name === 'submit_version') {
     const row: Record<string, unknown> = {

@@ -5,11 +5,16 @@
 - What it must do: [SPEC.md](SPEC.md) · Why this stack: [DECISIONS.md](DECISIONS.md) · Rules for AI agents: [CLAUDE.md](CLAUDE.md)
 - The rule: `supabase/migrations/20261130000001_greenlight.sql` (`item_guard`, `review_before`, `refuse_change`)
 - Tests: `npm test` (database, against a local Postgres) · `node scripts/smoke.mjs` (the live site)
-- MCP server: `POST /api/mcp` with `Authorization: Bearer <MCP_KEY>`, `?key=`, or at `/api/mcp/<MCP_KEY>`. It acts as the user in `MCP_USER_EMAIL` and checks that user's role before each tool. Tools: `submit_version`, `mark_ready` (Content Manager only).
+- MCP server: `POST /api/mcp` with `Authorization: Bearer <MCP_KEY>`, `?key=`, or at `/api/mcp/<MCP_KEY>`. It acts as the user in `MCP_USER_EMAIL` and checks that user's role before each tool. Tools: `list_items` (read), `submit_version` and `mark_ready` (Content Manager only).
 - Health: `GET /api/health`
 
 ## Running it
 Hosted on Vercel (deploys on every push to `main`) with Supabase (database, login, Row Level Security). Database changes are new files in `supabase/migrations`, run in order in the Supabase SQL editor after the pull request is merged (see DECISIONS.md). Demo data only.
+
+## Adding staff
+1. Supabase → Authentication → Add user (their email, a temporary password, Auto Confirm).
+2. An Approver opens **Team** in Greenlight → the new login is under "Waiting for access" → name + role → Give access.
+3. To remove someone: Team → Remove access.
 
 ## If something breaks
 1. Open `/api/health`. `database: down` → check the Supabase project isn't paused (free projects pause after a week idle; click Restore).

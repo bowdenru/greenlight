@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { me, CHECKS, STATUS_LABEL } from '../../lib/supabase';
 import { submitVersion, reviewVersion, markReady } from '../../actions';
+import { SubmitButton } from '../../components/SubmitButton';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,6 +25,7 @@ export default async function Item({ params, searchParams }: {
     ? await sb.from('reviews').select('*').in('version_id', vIds).order('id', { ascending: false })
     : { data: [] as { id: number; version_id: number; reviewer: string; decision: string; note: string; created_at: string }[] };
   const { data: people } = await sb.from('profiles').select('id, name');
+  const { data: activity } = await sb.from('audit_log').select('id, actor, action, detail, at').eq('item_id', id).order('id', { ascending: false }).limit(30);
   const name = (uid: string) => people?.find((p) => p.id === uid)?.name ?? 'someone';
   const latest = (versions?.[0] ?? null) as Version | null;
   const isCM = profile?.role === 'content_manager';
@@ -58,21 +60,33 @@ export default async function Item({ params, searchParams }: {
                   {r.decision === 'approved' ? 'Approved' : 'Changes needed'} by {name(r.reviewer)}{r.note && `: "${r.note}"`}
                 </p>
               ))}
-              {isApprover && v.id === latest?.id && (
+              {isApprover && v.id === latest?.id && item.status === 'in_review' && (
                 <form action={reviewVersion} style={{ marginTop: 10 }}>
                   <input type="hidden" name="item_id" value={item.id} />
                   <input type="hidden" name="version_id" value={v.id} />
                   <label>Note</label>
                   <textarea name="note" placeholder="What to change, or why it's approved" />
                   <div className="actions">
-                    <button name="decision" value="approved">Approve v{v.number}</button>
-                    <button name="decision" value="changes_needed" className="warn">Changes needed</button>
+                    <SubmitButton name="decision" value="approved" pendingText="Saving…">Approve v{v.number}</SubmitButton>
+                    <SubmitButton name="decision" value="changes_needed" className="warn" pendingText="Saving…">Changes needed</SubmitButton>
                   </div>
                 </form>
               )}
             </div>
           ))}
           {!versions?.length && <div className="card muted">No versions yet.</div>}
+          {!!activity?.length && (
+            <div className="card">
+              <strong>History</strong>
+              {activity.map((a) => (
+                <div key={a.id} className="muted" style={{ marginTop: 6 }}>
+                  {new Date(a.at).toLocaleString('en-US', { timeZone: 'America/Denver', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
+                  {' · '}{a.actor ? name(a.actor) : 'Greenlight'}{' · '}{a.action}
+                  {(a.detail as { note?: string })?.note ? ` — "${(a.detail as { note?: string }).note}"` : ''}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         <div>
@@ -82,7 +96,7 @@ export default async function Item({ params, searchParams }: {
                 <input type="hidden" name="item_id" value={item.id} />
                 <strong>Ready to post?</strong>
                 <p className="muted">Only works when the latest version is approved with every brand check passed.</p>
-                <button>Mark ready to post</button>
+                <SubmitButton pendingText="Checking…">Mark ready to post</SubmitButton>
               </form>
               <form action={submitVersion} className="card">
                 <input type="hidden" name="item_id" value={item.id} />
@@ -95,7 +109,7 @@ export default async function Item({ params, searchParams }: {
                 {CHECKS.map(([k, label]) => (
                   <label className="check" key={k}><input type="checkbox" name={k} /> {label}</label>
                 ))}
-                <div className="actions"><button>Submit for review</button></div>
+                <div className="actions"><SubmitButton pendingText="Submitting…">Submit for review</SubmitButton></div>
               </form>
             </>
           )}

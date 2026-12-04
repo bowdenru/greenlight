@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { SubmitButton } from './components/SubmitButton';
 import { me, STATUS_LABEL } from './lib/supabase';
 import { createItem } from './actions';
 
@@ -55,7 +56,7 @@ export default async function Queue({ searchParams }: { searchParams: Promise<{ 
               <option value="">None</option>
               {(promos ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
-            <div className="actions"><button>Create</button></div>
+            <div className="actions"><SubmitButton pendingText="Creating…">Create</SubmitButton></div>
           </form>
         ) : (
           <div className="card muted">
