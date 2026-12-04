@@ -53,12 +53,14 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
         </div>
         {weeks.map((week) => {
           const check = weekCheck(week, items);
+          // Each promotion keeps one lane for the whole week, so its band stays on one line.
+          const lanes = promos.filter((p) => p.starts_on <= week[6] && p.ends_on >= week[0]);
           const past = week[6] < today;
           return (
             <div className="cal-row" role="row" key={week[0]}>
               {week.map((d, col) => {
                 const dayItems = items.filter((i) => i.post_on === d);
-                const dayPromos = promos.filter((p) => p.starts_on <= d && p.ends_on >= d);
+
                 return (
                   <div key={d} role="gridcell" className={`cal-day${inMonth(d) ? '' : ' other'}${d === today ? ' today' : ''}`}>
                     <div className="cal-date">{Number(d.slice(8))}</div>

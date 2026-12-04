@@ -198,3 +198,4 @@ td.nowrap { white-space: nowrap; }
 .cal-week.met { background: var(--juniper-soft); color: #1f4d31; }
 .cal-week.short { background: var(--oxide-soft); color: #7d2f1d; }
 .cal-week.past { color: var(--muted); }
+.band.empty { background: none; }
