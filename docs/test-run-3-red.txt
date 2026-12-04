@@ -1,0 +1,237 @@
+
+> greenlight@1.0.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Subtest: 1. submitting v1 puts the item in review
+ok 1 - 1. submitting v1 puts the item in review
+  ---
+  duration_ms: 299.627694
+  type: 'test'
+  ...
+# Subtest: 2. an approver approves a fully passed v1, then it can be marked ready
+ok 2 - 2. an approver approves a fully passed v1, then it can be marked ready
+  ---
+  duration_ms: 73.593034
+  type: 'test'
+  ...
+# Subtest: 3. marking an in-review item ready is refused by the database
+ok 3 - 3. marking an in-review item ready is refused by the database
+  ---
+  duration_ms: 51.741237
+  type: 'test'
+  ...
+# Subtest: 4. approving a version with a failed brand check is refused
+ok 4 - 4. approving a version with a failed brand check is refused
+  ---
+  duration_ms: 65.742866
+  type: 'test'
+  ...
+# Subtest: 5. a content manager cannot review
+ok 5 - 5. a content manager cannot review
+  ---
+  duration_ms: 43.996216
+  type: 'test'
+  ...
+# Subtest: 6. an approver cannot approve their own submission
+ok 6 - 6. an approver cannot approve their own submission
+  ---
+  duration_ms: 47.588602
+  type: 'test'
+  ...
+# Subtest: 7. a new version after approval goes back to review and blocks ready
+ok 7 - 7. a new version after approval goes back to review and blocks ready
+  ---
+  duration_ms: 131.480953
+  type: 'test'
+  ...
+# Subtest: 8. versions and reviews can never be changed or deleted, by anyone
+ok 8 - 8. versions and reviews can never be changed or deleted, by anyone
+  ---
+  duration_ms: 74.120604
+  type: 'test'
+  ...
+# Subtest: 8b. nobody can set approved or in_review by hand
+ok 9 - 8b. nobody can set approved or in_review by hand
+  ---
+  duration_ms: 51.335171
+  type: 'test'
+  ...
+# Subtest: 9. promotion ROI and keep/drop
+ok 10 - 9. promotion ROI and keep/drop
+  ---
+  duration_ms: 37.917513
+  type: 'test'
+  ...
+# Subtest: 10. signed-out visitors see no records
+ok 11 - 10. signed-out visitors see no records
+  ---
+  duration_ms: 93.611931
+  type: 'test'
+  ...
+# Subtest: every change is in the audit log
+ok 12 - every change is in the audit log
+  ---
+  duration_ms: 67.707372
+  type: 'test'
+  ...
+# Subtest: 11. a signed-in user with no role sees nothing and can add nothing
+not ok 13 - 11. a signed-in user with no role sees nothing and can add nothing
+  ---
+  duration_ms: 56.440882
+  type: 'test'
+  location: '/home/claude/greenlight/tests/db.test.mjs:214:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+    
+      {
+    +   audit_log: 2,
+    +   items: 1,
+    +   profiles: 4,
+    -   audit_log: 0,
+    -   items: 0,
+    -   profiles: 0,
+        promotions: 0,
+        reviews: 0,
+    +   versions: 1
+    -   versions: 0
+      }
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    items: 0
+    versions: 0
+    reviews: 0
+    promotions: 0
+    profiles: 0
+    audit_log: 0
+  actual:
+    items: 1
+    versions: 1
+    reviews: 0
+    promotions: 0
+    profiles: 4
+    audit_log: 2
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///home/claude/greenlight/tests/db.test.mjs:225:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: 12. approving a ready item again keeps it ready; sending it back pulls it out of ready
+not ok 14 - 12. approving a ready item again keeps it ready; sending it back pulls it out of ready
+  ---
+  duration_ms: 86.055167
+  type: 'test'
+  location: '/home/claude/greenlight/tests/db.test.mjs:229:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    + actual - expected
+    
+    + 'approved'
+    - 'ready'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'ready'
+  actual: 'approved'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///home/claude/greenlight/tests/db.test.mjs:235:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: 13. a double-clicked submit does not create a duplicate version
+not ok 15 - 13. a double-clicked submit does not create a duplicate version
+  ---
+  duration_ms: 53.650258
+  type: 'test'
+  location: '/home/claude/greenlight/tests/db.test.mjs:241:1'
+  failureType: 'testCodeFailure'
+  error: 'Missing expected rejection.'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  operator: 'rejects'
+  stack: |-
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async TestContext.<anonymous> (file:///home/claude/greenlight/tests/db.test.mjs:244:3)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: 14. approvers give new staff a role; content managers cannot; nobody removes their own access
+not ok 16 - 14. approvers give new staff a role; content managers cannot; nobody removes their own access
+  ---
+  duration_ms: 29.686845
+  type: 'test'
+  location: '/home/claude/greenlight/tests/db.test.mjs:249:1'
+  failureType: 'testCodeFailure'
+  error: 'function pending_users() does not exist'
+  code: '42883'
+  name: 'error'
+  stack: |-
+    /home/claude/greenlight/node_modules/pg/lib/client.js:694:17
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async file:///home/claude/greenlight/tests/db.test.mjs:251:48
+    async as (file:///home/claude/greenlight/tests/db.test.mjs:34:15)
+    async TestContext.<anonymous> (file:///home/claude/greenlight/tests/db.test.mjs:251:19)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: 15. signed-out visitors cannot call the database helper functions
+not ok 17 - 15. signed-out visitors cannot call the database helper functions
+  ---
+  duration_ms: 23.922196
+  type: 'test'
+  location: '/home/claude/greenlight/tests/db.test.mjs:261:1'
+  failureType: 'testCodeFailure'
+  error: 'Missing expected rejection: my_role()'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  operator: 'rejects'
+  stack: |-
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async TestContext.<anonymous> (file:///home/claude/greenlight/tests/db.test.mjs:263:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: the server password comes from the Authorization header or ?key=
+ok 18 - the server password comes from the Authorization header or ?key=
+  ---
+  duration_ms: 21.944042
+  type: 'test'
+  ...
+# Subtest: a wrong, missing or unset password is refused
+ok 19 - a wrong, missing or unset password is refused
+  ---
+  duration_ms: 0.111981
+  type: 'test'
+  ...
+# Subtest: both tools are for the Content Manager only
+ok 20 - both tools are for the Content Manager only
+  ---
+  duration_ms: 0.545889
+  type: 'test'
+  ...
+# Subtest: the server password can also be the last part of the path (/api/mcp/<key>)
+ok 21 - the server password can also be the last part of the path (/api/mcp/<key>)
+  ---
+  duration_ms: 0.291856
+  type: 'test'
+  ...
+1..21
+# tests 21
+# suites 0
+# pass 16
+# fail 5
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1479.146056

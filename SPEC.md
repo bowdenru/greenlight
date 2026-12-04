@@ -8,10 +8,10 @@ Greenlight is where Jellystone Park Zion's marketing posts and promotions get su
 
 | Role | Who (demo) | Can | Can never |
 |---|---|---|---|
-| **Approver** | GM, Assistant GM, Ops Manager (any one is enough) | See everything; approve or reject a submitted version with a note; enter promo results | Approve a version they submitted; edit a version |
+| **Approver** | GM, Assistant GM, Ops Manager (any one is enough) | See everything; approve or reject a submitted version with a note; enter promo results; give staff access on the Team page | Approve a version they submitted; edit a version |
 | **Content Manager** | Whoever holds the job | Create items and promotions; upload new versions; tick the brand checklist; submit for review; mark an approved item ready to post | Approve or reject anything; change or delete a version once it exists |
 
-Every page that shows a record requires a login. The MCP server has its own password (`MCP_KEY`) and acts as one configured Greenlight user (`MCP_USER_EMAIL`); it reads that user's role from the database and checks it before each tool runs. A model can't claim a different role.
+Every page that shows a record requires a login, and a login with no Greenlight role sees nothing ("Waiting for access"). The MCP server has its own password (`MCP_KEY`) and acts as one configured Greenlight user (`MCP_USER_EMAIL`); it reads that user's role from the database and checks it before each tool runs. A model can't claim a different role.
 
 ## 3. Records (Supabase Postgres)
 
@@ -56,6 +56,11 @@ Each line is a check the tests run.
 10. A signed-out visitor sees no records.
 11. With the server password, MCP tool `submit_version` (acting as the Content Manager) creates a version, and `mark_ready` on an unapproved item returns the database's refusal. Without the password, every tool call is refused.
 12. `/api/health` returns 200 and the database's status.
+13. A signed-in user with no role reads nothing and adds nothing.
+14. Approving a `ready` item again keeps it `ready`; "changes needed" pulls it out.
+15. Submitting the exact same version twice within 30 seconds (a double click) is refused.
+16. An Approver gives a new login a role on the Team page; a Content Manager can't; nobody removes their own access.
+17. MCP `list_items` lists items with status and failed checks, for any staff role.
 
 ## 6. Won't do, and open questions
 

@@ -61,8 +61,9 @@ export async function reviewVersion(form: FormData) {
 export async function markReady(form: FormData) {
   const id = Number(form.get('item_id'));
   const sb = await userClient();
-  const { error } = await sb.from('items').update({ status: 'ready' }).eq('id', id);
+  const { data, error } = await sb.from('items').update({ status: 'ready' }).eq('id', id).select('id');
   if (error) back(`/items/${id}`, error.message);
+  if (!data?.length) back(`/items/${id}`, 'Nothing changed: this item was not found or you cannot change it.');
   revalidatePath('/');
   back(`/items/${id}`, 'Marked ready to post.', 'ok');
 }
@@ -95,4 +96,24 @@ export async function enterResults(form: FormData) {
   }).eq('id', Number(form.get('id')));
   if (error) back('/promotions', error.message);
   back('/promotions', 'Results saved.', 'ok');
+}
+
+export async function giveAccess(form: FormData) {
+  const sb = await userClient();
+  const { error } = await sb.rpc('set_role', {
+    p_user: String(form.get('user_id')),
+    p_name: String(form.get('name') ?? ''),
+    p_role: String(form.get('role')),
+  });
+  if (error) back('/team', error.message);
+  revalidatePath('/team');
+  back('/team', 'Access saved.', 'ok');
+}
+
+export async function removeAccess(form: FormData) {
+  const sb = await userClient();
+  const { error } = await sb.rpc('remove_access', { p_user: String(form.get('user_id')) });
+  if (error) back('/team', error.message);
+  revalidatePath('/team');
+  back('/team', 'Access removed.', 'ok');
 }

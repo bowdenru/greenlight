@@ -1,4 +1,5 @@
 import { me } from '../lib/supabase';
+import { SubmitButton } from '../components/SubmitButton';
 import { createPromotion, enterResults } from '../actions';
 
 export const dynamic = 'force-dynamic';
@@ -35,7 +36,7 @@ export default async function Promotions({ searchParams }: { searchParams: Promi
                   <input type="hidden" name="id" value={r.id} />
                   <input name="ad_spend" type="number" step="0.01" defaultValue={r.ad_spend} aria-label="Ad spend" />
                   <input name="revenue" type="number" step="0.01" defaultValue={r.revenue ?? ''} placeholder="revenue" aria-label="Revenue" />
-                  <button className="secondary">Save</button>
+                  <SubmitButton className="secondary">Save</SubmitButton>
                 </form>
               </td>
               <td>{r.roi_percent == null ? '—' : `${r.roi_percent}%`}</td>
@@ -55,7 +56,7 @@ export default async function Promotions({ searchParams }: { searchParams: Promi
           <div><label>Ends (blank = two weeks)</label><input name="ends_on" type="date" /></div>
           <div><label>Ad spend</label><input name="ad_spend" type="number" step="0.01" defaultValue="0" /></div>
         </div>
-        <div className="actions"><button>Add promotion</button></div>
+        <div className="actions"><SubmitButton pendingText="Adding…">Add promotion</SubmitButton></div>
       </form>
     </>
   );

@@ -1,4 +1,5 @@
 import { signIn } from '../actions';
+import { SubmitButton } from '../components/SubmitButton';
 
 export default async function Login({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error } = await searchParams;
@@ -12,7 +13,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
         <input name="email" type="email" required autoComplete="username" />
         <label>Password</label>
         <input name="password" type="password" required autoComplete="current-password" />
-        <div className="actions"><button>Sign in</button></div>
+        <div className="actions"><SubmitButton pendingText="Signing in…">Sign in</SubmitButton></div>
       </form>
     </div>
   );
