@@ -6,6 +6,7 @@ import { submitVersion, reviewVersion, markReady } from '../../actions';
 import { SubmitButton } from '../../components/SubmitButton';
 import { StatusSign } from '../../components/StatusSign';
 import { Media } from '../../components/Media';
+import { wordDiff, versionChanges } from '../../lib/compare.mjs';
 
 export const dynamic = 'force-dynamic';
 
@@ -62,15 +63,33 @@ export default async function Item({ params, searchParams }: {
           {versions.length === 0 && (
             <div className="panel"><h3>No versions yet</h3><p className="muted">{isCM ? 'Submit the first version on the right when it’s ready for review.' : 'The Content Manager hasn’t submitted this one yet.'}</p></div>
           )}
-          {versions.map((v) => {
+          {versions.map((v, idx) => {
             const vr = reviews.filter((r) => r.version_id === v.id);
             const isLatest = v.id === latest?.id;
+            const prev = versions[idx + 1];
+            const changes = isLatest && prev ? versionChanges(prev, v, CHECKS) : null;
             return (
               <article className={`panel${isLatest ? '' : ' older'}`} key={v.id} aria-label={`Version ${v.number}`}>
                 <div className="version-head">
                   <h3>Version {v.number}{isLatest && <span className="muted" style={{ fontFamily: 'var(--body)', fontWeight: 400 }}>  (latest)</span>}</h3>
                   <span className="muted">{name(v.submitted_by)}, {when(v.submitted_at)}</span>
                 </div>
+                {changes && (
+                  <div className="changes" aria-label={`Changes since version ${prev!.number}`}>
+                    <strong>Changes since version {prev!.number}</strong>
+                    {!changes.any && <div className="muted">Nothing changed. Same caption, media and checklist.</div>}
+                    {changes.captionChanged && (
+                      <p className="diff">
+                        {wordDiff(prev!.caption, v.caption).map((r: { type: string; text: string }, k: number) =>
+                          r.type === 'same' ? <span key={k}>{r.text}</span> : r.type === 'add' ? <ins key={k}>{r.text}</ins> : <del key={k}>{r.text}</del>)}
+                      </p>
+                    )}
+                    {changes.mediaChanged && <div className="muted">New photo or video linked.</div>}
+                    {changes.checks.map((c: { label: string; now: boolean }) => (
+                      <div key={c.label} className={c.now ? 'flip-pass' : 'flip-fail'}>{c.now ? 'Now passes' : 'Now fails'}: {c.label}</div>
+                    ))}
+                  </div>
+                )}
                 {isLatest && <Media url={v.media_url} />}
                 {!isLatest && v.media_url && <a className="media-link" href={v.media_url} target="_blank" rel="noreferrer">Open the photo or video for version {v.number}</a>}
                 <p style={{ fontSize: 17, margin: '8px 0' }}>{v.caption || <span className="muted">No caption</span>}</p>

@@ -203,3 +203,11 @@ td.nowrap { white-space: nowrap; }
 .cal-add { position: absolute; top: 6px; right: 6px; font-size: 11px; font-weight: 600; text-decoration: none; color: var(--sky); padding: 2px 6px; border-radius: 4px; opacity: 0; }
 .cal-day:hover .cal-add, .cal-add:focus-visible { opacity: 1; background: var(--sky-soft); }
 @media (hover: none) { .cal-add { opacity: .8; } }
+
+/* What changed between versions */
+.changes { margin: 12px 0; padding: 12px 14px; background: #f3f5f0; border: 1px solid var(--line); border-radius: 8px; font-size: 14px; display: grid; gap: 4px; }
+.diff { margin: 4px 0; font-size: 15px; line-height: 1.6; }
+.diff ins { background: var(--juniper-soft); color: #1f4d31; text-decoration: none; border-radius: 3px; padding: 0 2px; }
+.diff del { background: var(--oxide-soft); color: #7d2f1d; border-radius: 3px; padding: 0 2px; }
+.flip-pass { color: var(--juniper); font-weight: 600; }
+.flip-fail { color: var(--oxide); font-weight: 600; }
