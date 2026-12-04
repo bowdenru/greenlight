@@ -43,11 +43,15 @@ const init = await rpc('/api/mcp', 'initialize', { protocolVersion: '2025-06-18'
 check('MCP answers initialize', init.result?.serverInfo?.name === 'greenlight');
 const list = await rpc('/api/mcp', 'tools/list', {});
 const names = (list.result?.tools ?? []).map((t) => t.name).sort().join(', ');
-check('MCP lists list_items, mark_ready, submit_version', names === 'list_items, mark_ready, submit_version', names);
+check('MCP lists its 4 tools', names === 'list_items, mark_ready, review_version, submit_version', names);
 for (const [label, path, key] of [['no password', '/api/mcp', null], ['a wrong password in the path', '/api/mcp/not-the-key', null], ['a wrong Bearer password', '/api/mcp', 'not-the-key']]) {
   const r = await rpc(path, 'tools/call', { name: 'list_items', arguments: {} }, key);
   check(`MCP refuses ${label}`, r.result?.isError === true && /password/i.test(r.result?.content?.[0]?.text ?? ''));
 }
+const fake = await rpc('/api/mcp/gl_' + '0'.repeat(48), 'tools/call', { name: 'list_items', arguments: {} });
+check('MCP refuses a made-up personal key', fake.result?.isError === true && /not valid|revoked/i.test(fake.result?.content?.[0]?.text ?? ''));
+const manifest = await fetch(`${base}/manifest.webmanifest`);
+check('the install manifest loads without a login', manifest.status === 200 && /Greenlight/.test(await manifest.text()));
 if (process.env.GL_MCP_KEY) {
   const listed = await rpc('/api/mcp', 'tools/call', { name: 'list_items', arguments: { status: 'in_review' } }, process.env.GL_MCP_KEY);
   check('MCP with the password lists items', listed.result?.isError === false);

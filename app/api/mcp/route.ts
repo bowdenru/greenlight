@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { tokenClient, CHECKS, SUPABASE_URL, SUPABASE_ANON_KEY } from '../../lib/supabase';
-import { keyFromRequest, keyMatches, toolAllowed, TOOL_ROLES } from '../../lib/mcp-auth.mjs';
+import { keyFromRequest, keyMatches, toolAllowed, isPersonalKey, TOOL_ROLES } from '../../lib/mcp-auth.mjs';
+import { friendly } from '../../lib/friendly.mjs';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,6 +14,9 @@ export const dynamic = 'force-dynamic';
 //     It signs in as that user, reads that user's role from the database, and checks the role
 //     before each tool runs (TOOL_ROLES). Then the database checks the rule and RLS again.
 // The model can't claim a role: the role comes only from the profile of the configured user.
+//
+// Personal keys (gl_…, made on the Connect to Claude page) replace both locks: the database
+// checks the key and runs each tool as its owner, so each person's Claude has their role only.
 // This server never uses the service key.
 
 const PROTOCOL = '2025-06-18';
@@ -50,6 +54,22 @@ const TOOLS = [
         ...checkProps,
       },
       required: ['item_id', 'caption'],
+    },
+  },
+  {
+    name: 'review_version',
+    title: 'Approve or send back the latest version',
+    description:
+      'Approvers only. Approve the latest version of a Greenlight post, or send it back with a note saying what to change. ' +
+      'The database refuses approval if any brand check failed or if you submitted the version yourself.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        item_id: { type: 'integer' },
+        decision: { type: 'string', enum: ['approved', 'changes_needed'] },
+        note: { type: 'string', description: 'What to change, or why it is good to go' },
+      },
+      required: ['item_id', 'decision'],
     },
   },
   {
@@ -134,7 +154,56 @@ async function callTool(name: string, args: Record<string, unknown>) {
   return text(`Unknown tool: ${name}`, true);
 }
 
-async function handle(msg: Rpc, unlocked: boolean, hint = '') {
+// ── Personal keys: every call goes through a database function that checks the key ──────
+const anon = () => createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+
+async function personalRole(key: string) {
+  const { data, error } = await anon().rpc('mcp_whoami', { p_key: key });
+  if (error || !data?.length) return null;
+  return data[0] as { name: string; role: string };
+}
+
+async function personalCall(key: string, name: string, args: Record<string, unknown>) {
+  if (!(name in TOOL_ROLES)) return text(`Unknown tool: ${name}`, true);
+  const me = await personalRole(key);
+  if (!me) return text('Refused: this Greenlight key is not valid or was revoked. Make a new one on the Connect to Claude page.', true);
+  if (!toolAllowed(name, me.role)) {
+    return text(`Refused by Greenlight: ${me.name} is ${me.role === 'approver' ? 'an Approver' : 'the Content Manager'}, and ${name} is only for ${TOOL_ROLES[name as keyof typeof TOOL_ROLES].map((r: string) => (r === 'approver' ? 'Approvers' : 'the Content Manager')).join(' and ')}.`, true);
+  }
+  const sb = anon();
+  const refused = (m: string) => text(`Refused by Greenlight: ${friendly(m)}`, true);
+  if (name === 'list_items') {
+    const { data, error } = await sb.rpc('mcp_list_items', { p_key: key, p_status: args.status ? String(args.status) : null });
+    if (error) return refused(error.message);
+    if (!data?.length) return text('No items match.');
+    return text((data as { id: number; title: string; status: string; post_on: string | null; latest: number | null; caption: string | null; failed_checks: string | null }[])
+      .map((i) => `#${i.id} ${i.title} · ${i.status}${i.post_on ? ` · posts ${i.post_on}` : ''}` +
+        (i.latest ? ` · latest v${i.latest}: "${i.caption}"${i.failed_checks ? ` · failed checks: ${i.failed_checks}` : ''}` : ' · no versions yet'))
+      .join('\n'));
+  }
+  if (name === 'submit_version') {
+    const { data, error } = await sb.rpc('mcp_submit_version', {
+      p_key: key, p_item: Number(args.item_id), p_caption: String(args.caption ?? ''), p_media: args.media_url ? String(args.media_url) : null,
+      c_real: args.check_real_photos === true, c_closed: args.check_no_closed === true, c_brand: args.check_brand === true,
+      c_legal: args.check_legal === true, c_safe: args.check_safe_area === true,
+    });
+    if (error) return refused(error.message);
+    return text(`Submitted v${data} of item ${args.item_id} as ${me.name}. It is now in review and needs an Approver's sign-off.`);
+  }
+  if (name === 'mark_ready') {
+    const { error } = await sb.rpc('mcp_mark_ready', { p_key: key, p_item: Number(args.item_id) });
+    if (error) return refused(error.message);
+    return text(`Item ${args.item_id} is marked ready to post.`);
+  }
+  if (name === 'review_version') {
+    const { data, error } = await sb.rpc('mcp_review', { p_key: key, p_item: Number(args.item_id), p_decision: String(args.decision), p_note: String(args.note ?? '') });
+    if (error) return refused(error.message);
+    return text(`${args.decision === 'approved' ? 'Approved' : 'Sent back'} item ${args.item_id} as ${me.name}. It is now ${String(data).replace('_', ' ')}.`);
+  }
+  return text(`Unknown tool: ${name}`, true);
+}
+
+async function handle(msg: Rpc, unlocked: boolean, hint = '', personal: string | null = null) {
   switch (msg.method) {
     case 'initialize':
       return result(msg.id, {
@@ -145,9 +214,17 @@ async function handle(msg: Rpc, unlocked: boolean, hint = '') {
       });
     case 'ping':
       return result(msg.id, {});
-    case 'tools/list':
+    case 'tools/list': {
+      if (personal) {
+        const me = await personalRole(personal);
+        if (me) return result(msg.id, { tools: TOOLS.filter((t) => toolAllowed(t.name, me.role)) });
+      }
       return result(msg.id, { tools: TOOLS });
+    }
     case 'tools/call': {
+      if (personal) {
+        return result(msg.id, await personalCall(personal, String(msg.params?.name ?? ''), (msg.params?.arguments ?? {}) as Record<string, unknown>));
+      }
       if (!unlocked) return result(msg.id, text(`Refused: wrong or missing MCP server password.${hint}`, true));
       const name = String(msg.params?.name ?? '');
       const args = (msg.params?.arguments ?? {}) as Record<string, unknown>;
@@ -160,6 +237,7 @@ async function handle(msg: Rpc, unlocked: boolean, hint = '') {
 
 export async function POST(req: Request) {
   const given = keyFromRequest(req);
+  const personal = isPersonalKey(given?.trim()) ? given!.trim() : null;
   const expected = process.env.MCP_KEY?.trim();
   const unlocked = keyMatches(given?.trim() ?? null, expected);
   // Lengths only, never the key: enough to tell "no key arrived" from "different key".
@@ -174,7 +252,7 @@ export async function POST(req: Request) {
   const out = [];
   for (const m of batch) {
     if (m.id === undefined || m.id === null) continue; // notifications get no reply
-    out.push(await handle(m, unlocked, hint));
+    out.push(await handle(m, unlocked, hint, personal));
   }
   if (!out.length) return new Response(null, { status: 202 });
   return NextResponse.json(Array.isArray(body) ? out : out[0]);

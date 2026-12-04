@@ -4,7 +4,7 @@ import { usePathname } from 'next/navigation';
 
 export function NavLinks({ approver }: { approver: boolean }) {
   const path = usePathname();
-  const links = [['/', 'Queue'], ['/calendar', 'Calendar'], ['/promotions', 'Promotions'], ...(approver ? [['/team', 'Team']] : [])];
+  const links = [['/', 'Queue'], ['/calendar', 'Calendar'], ['/promotions', 'Promotions'], ...(approver ? [['/team', 'Team']] : []), ['/connect', 'Claude']];
   return (
     <>
       {links.map(([href, label]) => {

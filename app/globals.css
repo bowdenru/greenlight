@@ -221,3 +221,9 @@ td.nowrap { white-space: nowrap; }
 .dot-s.s-changes_needed { background: var(--oxide); }
 .dot-s.s-draft { background: #a3aa9f; }
 table.promos { min-width: 1000px; }
+
+/* Connect to Claude */
+.keybox { border-color: var(--juniper); }
+.keyline { display: flex; gap: 8px; align-items: center; margin: 10px 0; }
+.keyline code { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 13px; background: #f1f3ee; border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
+.steps { margin: 8px 0 0; padding-left: 20px; font-size: 14px; display: grid; gap: 6px; }

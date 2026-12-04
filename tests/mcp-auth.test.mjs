@@ -2,7 +2,7 @@
 // checks the role the server acts as before it touches the database.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { keyFromRequest, keyMatches, toolAllowed, TOOL_ROLES } from '../app/lib/mcp-auth.mjs';
+import { keyFromRequest, keyMatches, toolAllowed, isPersonalKey, TOOL_ROLES } from '../app/lib/mcp-auth.mjs';
 
 const req = (url, headers = {}) => new Request(url, { method: 'POST', headers });
 
@@ -25,7 +25,10 @@ test('changing tools are for the Content Manager only; anyone on staff can list'
     list_items: ['content_manager', 'approver'],
     submit_version: ['content_manager'],
     mark_ready: ['content_manager'],
+    review_version: ['approver'],
   });
+  assert.equal(toolAllowed('review_version', 'approver'), true);
+  assert.equal(toolAllowed('review_version', 'content_manager'), false);
   assert.equal(toolAllowed('list_items', 'approver'), true);
   assert.equal(toolAllowed('list_items', null), false);
   assert.equal(toolAllowed('submit_version', 'content_manager'), true);
@@ -37,4 +40,10 @@ test('changing tools are for the Content Manager only; anyone on staff can list'
 test('the server password can also be the last part of the path (/api/mcp/<key>)', () => {
   assert.equal(keyFromRequest(req('https://x/api/mcp/s3cret')), 's3cret');
   assert.equal(keyFromRequest(req('https://x/api/mcp/')), null);
+});
+
+test('personal keys are told apart from the server password', () => {
+  assert.equal(isPersonalKey('gl_' + 'a'.repeat(48)), true);
+  assert.equal(isPersonalKey('12345678'), false);
+  assert.equal(isPersonalKey(null), false);
 });
