@@ -20,8 +20,9 @@ const dayParts = (iso: string) => {
   };
 };
 
-export default async function Queue({ searchParams }: { searchParams: Promise<{ error?: string; show?: string }> }) {
-  const { error, show } = await searchParams;
+export default async function Queue({ searchParams }: { searchParams: Promise<{ error?: string; show?: string; date?: string }> }) {
+  const { error, show, date } = await searchParams;
+  const startDate = /^\d{4}-\d{2}-\d{2}$/.test(date ?? '') ? date : undefined;
   const { sb, profile } = await me();
   const { data } = await sb
     .from('items')
@@ -117,14 +118,14 @@ export default async function Queue({ searchParams }: { searchParams: Promise<{ 
 
         <aside>
           {profile?.role === 'content_manager' ? (
-            <form action={createItem} className="panel">
+            <form action={createItem} className="panel" id="new">
               <h3>Start a new post</h3>
               <label htmlFor="title">Title</label>
               <input id="title" name="title" required placeholder="Snowbird $699 reel" />
               <label htmlFor="platforms">Platforms</label>
               <input id="platforms" name="platforms" placeholder="Instagram, Facebook, TikTok, YouTube" />
               <label htmlFor="post_on">Post date</label>
-              <input id="post_on" name="post_on" type="date" />
+              <input id="post_on" name="post_on" type="date" defaultValue={startDate} autoFocus={!!startDate} />
               <label htmlFor="promotion_id">Promotion</label>
               <select id="promotion_id" name="promotion_id" defaultValue="">
                 <option value="">None</option>

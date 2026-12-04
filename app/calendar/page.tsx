@@ -18,7 +18,8 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
   const from = weeks[0][0];
   const to = weeks[weeks.length - 1][6];
 
-  const { sb } = await me();
+  const { sb, profile } = await me();
+  const canPlan = profile?.role === 'content_manager';
   const { data: idata } = await sb.from('items').select('id, title, status, post_on').gte('post_on', from).lte('post_on', to).order('post_on');
   const { data: pdata } = await sb.from('promotions').select('id, name, promo_code, starts_on, ends_on').lte('starts_on', to).gte('ends_on', from).order('starts_on');
   const items = (idata ?? []) as Item[];
@@ -64,6 +65,9 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
                 return (
                   <div key={d} role="gridcell" className={`cal-day${inMonth(d) ? '' : ' other'}${d === today ? ' today' : ''}`}>
                     <div className="cal-date">{Number(d.slice(8))}</div>
+                    {canPlan && d >= today && (
+                      <Link className="cal-add" href={`/?date=${d}#new`} aria-label={`Start a post for ${d}`}>+ Post</Link>
+                    )}
                     {lanes.map((p) => {
                       if (p.starts_on > d || p.ends_on < d) return <div key={p.id} className="band empty" aria-hidden="true">{'\u00a0'}</div>;
                       const label = p.starts_on === d || col === 0;
