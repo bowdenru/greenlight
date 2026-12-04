@@ -1,0 +1,18 @@
+name: deploy check
+# After every merge to main, wait for Vercel to put that commit live, then test the real site.
+on:
+  push: { branches: [main] }
+  pull_request:
+  workflow_dispatch:
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: GL_EXPECT_VERSION="${GL_EXPECT_VERSION_FULL:0:7}" node scripts/smoke.mjs
+        env:
+          GL_URL: https://greenlight-beta-ten.vercel.app
+          GL_EXPECT_VERSION_FULL: ${{ github.event_name == 'push' && github.sha || '' }}
+          GL_MCP_KEY: ${{ secrets.GL_MCP_KEY }}
