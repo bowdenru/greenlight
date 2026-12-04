@@ -1,8 +1,11 @@
+import { Flash } from '../../components/Flash';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { me, CHECKS, STATUS_LABEL } from '../../lib/supabase';
+import { me, CHECKS } from '../../lib/supabase';
 import { submitVersion, reviewVersion, markReady } from '../../actions';
 import { SubmitButton } from '../../components/SubmitButton';
+import { StatusSign } from '../../components/StatusSign';
+import { Media } from '../../components/Media';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,110 +13,150 @@ type Version = {
   id: number; number: number; caption: string; media_url: string | null; submitted_at: string;
   submitted_by: string; [k: string]: unknown;
 };
+type Review = { id: number; version_id: number; reviewer: string; decision: string; note: string; created_at: string };
+
+const when = (ts: string) =>
+  new Date(ts).toLocaleString('en-US', { timeZone: 'America/Denver', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
 export default async function Item({ params, searchParams }: {
   params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; ok?: string }>;
 }) {
   const { id } = await params;
+  if (!/^\d+$/.test(id)) notFound();
   const { error, ok } = await searchParams;
   const { sb, profile } = await me();
   const { data: item } = await sb.from('items').select('*, promotions(name, promo_code)').eq('id', id).single();
   if (!item) notFound();
-  const { data: versions } = await sb.from('versions').select('*').eq('item_id', id).order('number', { ascending: false });
-  const vIds = (versions ?? []).map((v) => v.id);
-  const { data: reviews } = vIds.length
+  const { data: vdata } = await sb.from('versions').select('*').eq('item_id', id).order('number', { ascending: false });
+  const versions = (vdata ?? []) as Version[];
+  const vIds = versions.map((v) => v.id);
+  const { data: rdata } = vIds.length
     ? await sb.from('reviews').select('*').in('version_id', vIds).order('id', { ascending: false })
-    : { data: [] as { id: number; version_id: number; reviewer: string; decision: string; note: string; created_at: string }[] };
+    : { data: [] };
+  const reviews = (rdata ?? []) as Review[];
   const { data: people } = await sb.from('profiles').select('id, name');
   const { data: activity } = await sb.from('audit_log').select('id, actor, action, detail, at').eq('item_id', id).order('id', { ascending: false }).limit(30);
-  const name = (uid: string) => people?.find((p) => p.id === uid)?.name ?? 'someone';
-  const latest = (versions?.[0] ?? null) as Version | null;
+  const name = (uid: string | null) => (uid ? people?.find((p) => p.id === uid)?.name ?? 'Someone' : 'Greenlight');
+  const latest = versions[0] ?? null;
   const isCM = profile?.role === 'content_manager';
   const isApprover = profile?.role === 'approver';
   const promo = item.promotions as unknown as { name: string; promo_code: string } | null;
+  const failed = latest ? CHECKS.filter(([k]) => !latest[k]) : [];
 
   return (
     <>
-      <p className="muted"><Link href="/">← Queue</Link></p>
-      <h1>{item.title}</h1>
+      <p style={{ margin: '0 0 10px' }}><Link href="/" className="muted">← Back to the queue</Link></p>
+      <div style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>
+        <h1>{item.title}</h1>
+        <StatusSign status={item.status} />
+      </div>
       <p className="sub">
-        <span className={`pill s-${item.status}`}>{STATUS_LABEL[item.status]}</span>{' '}
-        {item.platforms && `· ${item.platforms} `}{item.post_on && `· posts ${item.post_on} `}
-        {promo && `· ${promo.name} (${promo.promo_code})`}
+        {[item.platforms, item.post_on && `Posts ${new Date(item.post_on + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' })}`, promo && `${promo.name} (${promo.promo_code})`]
+          .filter(Boolean).join('  ·  ')}
       </p>
-      {error && <div className="error"><strong>Refused.</strong> {error}</div>}
-      {ok && <div className="ok">{ok}</div>}
+      {error && <Flash kind="error"><strong>Refused.</strong> {error}</Flash>}
+      {ok && <Flash kind="ok">{ok}</Flash>}
 
-      <div className="grid">
+      <div className="item-layout">
         <div>
-          {(versions ?? []).map((v) => (
-            <div className="card" key={v.id}>
-              <strong>v{v.number}</strong>{v.id === latest?.id && <span className="muted"> · latest</span>}
-              <span className="muted"> · {name(v.submitted_by)} · {new Date(v.submitted_at).toLocaleString('en-US', { timeZone: 'America/Denver' })}</span>
-              <p>{v.caption || <span className="muted">No caption</span>}</p>
-              {v.media_url && <p className="muted">Media: <a href={v.media_url} target="_blank">{v.media_url}</a></p>}
-              <div className="muted">
-                {CHECKS.map(([k, label]) => <div key={k}>{v[k] ? '✓' : '✗'} {label}</div>)}
-              </div>
-              {(reviews ?? []).filter((r) => r.version_id === v.id).map((r) => (
-                <p key={r.id} className={r.decision === 'approved' ? 'ok' : 'error'} style={{ marginTop: 10 }}>
-                  {r.decision === 'approved' ? 'Approved' : 'Changes needed'} by {name(r.reviewer)}{r.note && `: "${r.note}"`}
-                </p>
-              ))}
-              {isApprover && v.id === latest?.id && item.status === 'in_review' && (
-                <form action={reviewVersion} style={{ marginTop: 10 }}>
-                  <input type="hidden" name="item_id" value={item.id} />
-                  <input type="hidden" name="version_id" value={v.id} />
-                  <label>Note</label>
-                  <textarea name="note" placeholder="What to change, or why it's approved" />
-                  <div className="actions">
-                    <SubmitButton name="decision" value="approved" pendingText="Saving…">Approve v{v.number}</SubmitButton>
-                    <SubmitButton name="decision" value="changes_needed" className="warn" pendingText="Saving…">Changes needed</SubmitButton>
-                  </div>
-                </form>
-              )}
-            </div>
-          ))}
-          {!versions?.length && <div className="card muted">No versions yet.</div>}
-          {!!activity?.length && (
-            <div className="card">
-              <strong>History</strong>
-              {activity.map((a) => (
-                <div key={a.id} className="muted" style={{ marginTop: 6 }}>
-                  {new Date(a.at).toLocaleString('en-US', { timeZone: 'America/Denver', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
-                  {' · '}{a.actor ? name(a.actor) : 'Greenlight'}{' · '}{a.action}
-                  {(a.detail as { note?: string })?.note ? ` — "${(a.detail as { note?: string }).note}"` : ''}
+          {versions.length === 0 && (
+            <div className="panel"><h3>No versions yet</h3><p className="muted">{isCM ? 'Submit the first version on the right when it’s ready for review.' : 'The Content Manager hasn’t submitted this one yet.'}</p></div>
+          )}
+          {versions.map((v) => {
+            const vr = reviews.filter((r) => r.version_id === v.id);
+            const isLatest = v.id === latest?.id;
+            return (
+              <article className={`panel${isLatest ? '' : ' older'}`} key={v.id} aria-label={`Version ${v.number}`}>
+                <div className="version-head">
+                  <h3>Version {v.number}{isLatest && <span className="muted" style={{ fontFamily: 'var(--body)', fontWeight: 400 }}>  (latest)</span>}</h3>
+                  <span className="muted">{name(v.submitted_by)}, {when(v.submitted_at)}</span>
                 </div>
-              ))}
-            </div>
+                {isLatest && <Media url={v.media_url} />}
+                {!isLatest && v.media_url && <a className="media-link" href={v.media_url} target="_blank" rel="noreferrer">Open the photo or video for version {v.number}</a>}
+                <p style={{ fontSize: 17, margin: '8px 0' }}>{v.caption || <span className="muted">No caption</span>}</p>
+                <ul className="checks" aria-label="Brand checklist">
+                  {CHECKS.map(([k, label]) => <li key={k} className={v[k] ? 'pass' : 'fail'}>{label}</li>)}
+                </ul>
+                {vr.map((r) => (
+                  <div key={r.id} className={`verdict ${r.decision === 'approved' ? 'yes' : 'no'}`}>
+                    <strong>{r.decision === 'approved' ? 'Approved' : 'Sent back'}</strong> by {name(r.reviewer)}, {when(r.created_at)}
+                    {r.note && <div>“{r.note}”</div>}
+                  </div>
+                ))}
+              </article>
+            );
+          })}
+          {!!activity?.length && (
+            <section className="panel" aria-label="History">
+              <h3>History</h3>
+              <ul className="history">
+                {activity.map((a) => (
+                  <li key={a.id}>
+                    {when(a.at)}: {name(a.actor)}, {a.action}
+                    {(a.detail as { note?: string })?.note ? `, “${(a.detail as { note?: string }).note}”` : ''}
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
         </div>
 
-        <div>
+        <aside className="decide">
+          {isApprover && latest && item.status === 'in_review' && (
+            <form action={reviewVersion} className="panel">
+              <input type="hidden" name="item_id" value={item.id} />
+              <input type="hidden" name="version_id" value={latest.id} />
+              <h3>Your decision on version {latest.number}</h3>
+              {failed.length > 0 && (
+                <p className="error" style={{ margin: '10px 0 0' }}>
+                  {failed.length === 1 ? 'One brand check failed' : `${failed.length} brand checks failed`}, so this can only be sent back.
+                </p>
+              )}
+              <label htmlFor="note">Note for the Content Manager</label>
+              <textarea id="note" name="note" placeholder="What to change, or why it’s good to go" />
+              <div className="actions">
+                {failed.length === 0 && <SubmitButton name="decision" value="approved" pendingText="Saving…">Approve</SubmitButton>}
+                <SubmitButton name="decision" value="changes_needed" className="warn" pendingText="Saving…">Send back</SubmitButton>
+              </div>
+            </form>
+          )}
+          {isApprover && item.status !== 'in_review' && (
+            <div className="panel">
+              <h3>{item.status === 'ready' ? 'Ready to post' : item.status === 'approved' ? 'Approved' : 'Nothing to decide yet'}</h3>
+              <p className="muted" style={{ marginBottom: 0 }}>
+                {item.status === 'approved' ? 'The Content Manager can now mark it ready to post.'
+                  : item.status === 'ready' ? 'It’s scheduled to go out on its post date.'
+                  : 'You’ll be able to approve it once the Content Manager submits a version for review.'}
+              </p>
+            </div>
+          )}
+
           {isCM && (
             <>
-              <form action={markReady} className="card">
+              <form action={markReady} className="panel">
                 <input type="hidden" name="item_id" value={item.id} />
-                <strong>Ready to post?</strong>
-                <p className="muted">Only works when the latest version is approved with every brand check passed.</p>
-                <SubmitButton pendingText="Checking…">Mark ready to post</SubmitButton>
+                <h3>Ready to post?</h3>
+                <p className="muted">Works only when the latest version is approved with every brand check passed.</p>
+                <SubmitButton className="wide" pendingText="Checking…">Mark ready to post</SubmitButton>
               </form>
-              <form action={submitVersion} className="card">
+              <form action={submitVersion} className="panel">
                 <input type="hidden" name="item_id" value={item.id} />
-                <strong>Submit v{(latest?.number ?? 0) + 1}</strong>
-                <label>Caption</label>
-                <textarea name="caption" defaultValue={latest?.caption ?? ''} />
-                <label>Media link</label>
-                <input name="media_url" defaultValue={latest?.media_url ?? ''} placeholder="Drive link to the file" />
-                <label>Brand checklist</label>
-                {CHECKS.map(([k, label]) => (
-                  <label className="check" key={k}><input type="checkbox" name={k} /> {label}</label>
-                ))}
-                <div className="actions"><SubmitButton pendingText="Submitting…">Submit for review</SubmitButton></div>
+                <h3>Submit version {(latest?.number ?? 0) + 1}</h3>
+                <label htmlFor="caption">Caption</label>
+                <textarea id="caption" name="caption" defaultValue={latest?.caption ?? ''} />
+                <label htmlFor="media_url">Link to the photo or video</label>
+                <input id="media_url" name="media_url" defaultValue={latest?.media_url ?? ''} placeholder="https://…/photo.jpg" />
+                <fieldset style={{ border: 0, padding: 0, margin: '12px 0 0' }}>
+                  <legend style={{ fontSize: 14, fontWeight: 600 }}>Brand checklist</legend>
+                  {CHECKS.map(([k, label]) => (
+                    <label className="check" key={k}><input type="checkbox" name={k} /> {label}</label>
+                  ))}
+                </fieldset>
+                <div className="actions"><SubmitButton className="wide" pendingText="Submitting…">Submit for review</SubmitButton></div>
               </form>
             </>
           )}
-        </div>
+        </aside>
       </div>
     </>
   );

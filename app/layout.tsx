@@ -1,6 +1,7 @@
 import './globals.css';
 import Link from 'next/link';
 import { me } from './lib/supabase';
+import { NavLinks } from './components/NavLinks';
 
 export const metadata = { title: 'Greenlight · Jellystone Park Zion', description: 'Nothing posts until it has the green light.' };
 
@@ -9,18 +10,30 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const noAccess = !!user && !profile;
   return (
     <html lang="en">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap" />
+        <meta name="theme-color" content="#4a3426" />
+      </head>
       <body>
         <header className="top">
-          <Link href="/" className="brand"><span className="dot" /> Greenlight</Link>
-          {profile && (
-            <nav>
-              <Link href="/">Queue</Link>
-              <Link href="/promotions">Promotions</Link>
-              {profile.role === 'approver' && <Link href="/team">Team</Link>}
-              <span className="who">{profile.name} · {profile.role === 'approver' ? 'Approver' : 'Content Manager'}</span>
-              <form action="/auth/signout" method="post"><button className="link">Sign out</button></form>
-            </nav>
-          )}
+          <div className="top-inner">
+            <Link href="/" className="brand" aria-label="Greenlight, back to the queue">
+              <span className="lamp" aria-hidden="true" />
+              <span>
+                <span className="wordmark">Greenlight</span>
+                <span className="place" style={{ display: 'block' }}>Jellystone Park Zion marketing desk</span>
+              </span>
+            </Link>
+            {profile && (
+              <nav aria-label="Main">
+                <NavLinks approver={profile.role === 'approver'} />
+                <span className="who">{profile.name}, {profile.role === 'approver' ? 'Approver' : 'Content Manager'}</span>
+                <form action="/auth/signout" method="post"><button className="link">Sign out</button></form>
+              </nav>
+            )}
+          </div>
         </header>
         <main>
           {noAccess ? (
@@ -31,7 +44,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </div>
           ) : children}
         </main>
-        <footer>Jellystone Park Zion · demo data only</footer>
+        <footer>Nothing posts until it has the green light. Demo data only.</footer>
       </body>
     </html>
   );
