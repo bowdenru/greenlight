@@ -121,7 +121,7 @@ export default async function Queue({ searchParams }: { searchParams: Promise<{ 
             <form action={createItem} className="panel" id="new">
               <h3>Start a new post</h3>
               <label htmlFor="title">Title</label>
-              <input id="title" name="title" required placeholder="Snowbird $699 reel" />
+              <input id="title" name="title" required placeholder="Spring break reel" />
               <label htmlFor="platforms">Platforms</label>
               <input id="platforms" name="platforms" placeholder="Instagram, Facebook, TikTok, YouTube" />
               <label htmlFor="post_on">Post date</label>
