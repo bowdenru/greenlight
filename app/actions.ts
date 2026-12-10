@@ -118,3 +118,14 @@ export async function removeAccess(form: FormData) {
   revalidatePath('/team');
   back('/team', 'Access removed.', 'ok');
 }
+
+export async function changePassword(form: FormData) {
+  const { checkNewPassword } = await import('./lib/password.mjs');
+  const pw = String(form.get('password') ?? '');
+  const problem = checkNewPassword(pw, String(form.get('again') ?? ''));
+  if (problem) redirect(`/account?error=${encodeURIComponent(problem)}`);
+  const sb = await userClient();
+  const { error } = await sb.auth.updateUser({ password: pw });
+  if (error) back('/account', error.message);
+  back('/account', 'Password changed. Use the new one next time you sign in.', 'ok');
+}
