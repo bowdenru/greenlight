@@ -306,31 +306,33 @@ test('18. revoked keys stop working; only the owner or an Approver can revoke', 
   await assert.rejects(anonCall('select * from mcp_list_items($1, null)', [cmKey]), /not a valid Greenlight key|revoked/i);
 });
 
-// ── Board (Phase 1): Posted column and sent-back notes ─────────────────────
-async function setStatus(itemId, s, user = U.cm) {
-  return as(user, (c) => one(c, 'update items set status = $2 where id = $1 returning *', [itemId, s]));
+// ── Board (Phase 1): Request → Editing → Submitted → Revision → Approved → Posted → Archived ──
+async function setStatus(itemId, st, user = U.cm) {
+  return as(user, (c) => one(c, 'update items set status = $2 where id = $1 returning *', [itemId, st]));
+}
+async function postIt(itemId) {
+  await markReady(itemId);
+  return setStatus(itemId, 'posted');
 }
 
-test('19. only a ready item can be marked posted', async () => {
+test('19. only an approved (ready) item can be marked posted', async () => {
   const item = await newItem();
   const v = await submit(item.id);
-  await assert.rejects(setStatus(item.id, 'posted'), /ready to post/i);
+  await assert.rejects(setStatus(item.id, 'posted'), /ready to post|approved/i);
   await review(v.id, 'approved');
-  await assert.rejects(setStatus(item.id, 'posted'), /ready to post/i);
-  await markReady(item.id);
-  assert.equal((await setStatus(item.id, 'posted')).status, 'posted');
+  assert.equal((await postIt(item.id)).status, 'posted');
 });
 
-test('20. a posted item is locked: no new versions, no reviews, no status changes', async () => {
+test('20. a posted item is locked; it can only move to archived, which is final', async () => {
   const item = await newItem();
   const v = await submit(item.id);
   await review(v.id, 'approved');
-  await markReady(item.id);
-  await setStatus(item.id, 'posted');
+  await postIt(item.id);
   await assert.rejects(review(v.id, 'changes_needed', U.agm), /already posted/i);
-  await assert.rejects(submit(item.id, { ...ALL_PASS, check_brand: true }, U.cm), /already posted/i);
-  await assert.rejects(setStatus(item.id, 'ready'), /already posted|not by hand/i);
-  assert.equal(await status(item.id), 'posted');
+  await assert.rejects(submit(item.id), /already posted/i);
+  await assert.rejects(setStatus(item.id, 'ready'), /already posted/i);
+  assert.equal((await setStatus(item.id, 'archived')).status, 'archived');
+  await assert.rejects(setStatus(item.id, 'posted'), /archived/i);
 });
 
 test('21. sending something back needs a note saying what to change', async () => {
@@ -340,4 +342,22 @@ test('21. sending something back needs a note saying what to change', async () =
     as(U.gm, (c) => c.query(`insert into reviews (version_id, decision, note) values ($1, 'changes_needed', '  ')`, [v.id])),
     /say what to change/i);
   assert.equal(await status(item.id), 'in_review');
+});
+
+test('22. nobody can create an item that is already approved, ready or posted', async () => {
+  for (const st of ['approved', 'ready', 'posted', 'in_review']) {
+    const it = await as(U.cm, (c) => one(c, `insert into items (title, status) values ('sneaky', $1) returning status`, [st]));
+    assert.equal(it.status, 'draft', `inserting as ${st} must land in draft`);
+  }
+});
+
+test('23. an approver files a request; the editor pulls it into editing', async () => {
+  const req = await as(U.gm, (c) => one(c,
+    `insert into items (title, kind, due_on, details) values ('Spring break reel', 'short_form', '2027-03-01', 'Families at the splash pad') returning *`));
+  assert.equal(req.status, 'requested');
+  assert.equal(req.kind, 'short_form');
+  await assert.rejects(setStatus(req.id, 'in_review'), /not by hand|new version/i);
+  assert.equal((await setStatus(req.id, 'draft')).status, 'draft');
+  await submit(req.id);
+  assert.equal(await status(req.id), 'in_review');
 });

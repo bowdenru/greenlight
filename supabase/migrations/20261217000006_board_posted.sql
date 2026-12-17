@@ -1,19 +1,46 @@
--- Board (Phase 1): a "Posted" column at the end of the workflow, and notes on send-backs.
--- The approval rule is unchanged: ready still requires is_approved(); posted requires ready.
+-- Board (Phase 1), matching Emily's workflow:
+--   Request → Editing → Submitted → Revision → Approved → Posted → Archived
+-- The approval rule is unchanged: ready/posted still require is_approved().
+-- Also closes a gap: a new item can no longer be inserted already approved/ready.
 
--- 1. New final status
+-- 1. Statuses and request details
 alter table public.items drop constraint if exists items_status_check;
 alter table public.items add constraint items_status_check
-  check (status in ('draft', 'in_review', 'changes_needed', 'approved', 'ready', 'posted'));
+  check (status in ('requested', 'draft', 'in_review', 'changes_needed', 'approved', 'ready', 'posted', 'archived'));
+alter table public.items add column if not exists kind text not null default 'other'
+  check (kind in ('short_form', 'long_form', 'photo', 'sign', 'other'));
+alter table public.items add column if not exists due_on date;
+alter table public.items add column if not exists details text not null default '';
 alter table public.items add column if not exists posted_at timestamptz;
+grant insert (kind, due_on, details), update (kind, due_on, details) on public.items to authenticated;
 
--- 2. The guard: ready needs approval (as before); posted needs ready + approval; posted is final.
+-- 2. New items start at the beginning: Approvers file requests, Content Managers start drafts.
+create or replace function public.item_before_insert() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  new.status := case when public.my_role() = 'approver' then 'requested' else 'draft' end;
+  new.posted_at := null;
+  return new;
+end $$;
+drop trigger if exists items_before_insert on public.items;
+create trigger items_before_insert before insert on public.items
+  for each row execute function public.item_before_insert();
+
+drop policy if exists "content managers add items" on public.items;
+drop policy if exists "staff add items" on public.items;
+create policy "staff add items" on public.items for insert to authenticated
+  with check (public.my_role() in ('content_manager', 'approver'));
+
+-- 3. The guard
 create or replace function public.item_guard() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  if old.status = 'posted' and (new.status is distinct from old.status
-      or new.title is distinct from old.title or new.post_on is distinct from old.post_on) then
-    raise exception 'Greenlight: "%" is already posted and can''t be changed', old.title;
+  if old.status = 'archived' and (new.status is distinct from old.status or new.title is distinct from old.title) then
+    raise exception 'Greenlight: "%" is archived and can''t be changed', old.title;
+  end if;
+  if old.status = 'posted' and new.status is distinct from 'archived'
+     and (new.status is distinct from old.status or new.title is distinct from old.title or new.post_on is distinct from old.post_on) then
+    raise exception 'Greenlight: "%" is already posted and can''t be changed (it can only be archived)', old.title;
   end if;
   if new.status is distinct from old.status then
     if new.status = 'ready' then
@@ -24,12 +51,19 @@ begin
       perform public.log('status: ready', new.id);
     elsif new.status = 'posted' then
       if old.status <> 'ready' or not public.is_approved(new.id) then
-        raise exception 'Greenlight: only an item that is ready to post can be marked posted';
+        raise exception 'Greenlight: only an approved item that is ready to post can be marked posted';
       end if;
       new.posted_at := now();
       perform public.log('status: posted', new.id);
+    elsif new.status = 'archived' then
+      if old.status <> 'posted' then
+        raise exception 'Greenlight: only a posted item can be archived';
+      end if;
+      perform public.log('status: archived', new.id);
+    elsif new.status = 'draft' and old.status in ('requested', 'changes_needed') then
+      perform public.log('status: editing', new.id);   -- pulled into editing
     elsif pg_trigger_depth() < 2 then
-      raise exception 'Greenlight: status "%" is set by submitting or reviewing, not by hand', new.status;
+      raise exception 'Greenlight: status "%" is set by submitting a new version or reviewing, not by hand', new.status;
     end if;
   end if;
   new.id := old.id; new.created_by := old.created_by; new.created_at := old.created_at;
@@ -37,11 +71,11 @@ begin
   return new;
 end $$;
 
--- 3. Posted items take no new versions or reviews; a send-back needs a note.
+-- 4. Posted/archived items take no new versions or reviews; a send-back needs a note.
 create or replace function public.posted_lock_version() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  if (select status from public.items where id = new.item_id) = 'posted' then
+  if (select status from public.items where id = new.item_id) in ('posted', 'archived') then
     raise exception 'Greenlight: this item is already posted; start a new item for a new post';
   end if;
   return new;
@@ -53,7 +87,7 @@ create trigger versions_posted_lock before insert on public.versions
 create or replace function public.posted_lock_review() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  if (select i.status from public.items i join public.versions v on v.item_id = i.id where v.id = new.version_id) = 'posted' then
+  if (select i.status from public.items i join public.versions v on v.item_id = i.id where v.id = new.version_id) in ('posted', 'archived') then
     raise exception 'Greenlight: this item is already posted and can''t be reviewed again';
   end if;
   if new.decision = 'changes_needed' and coalesce(btrim(new.note), '') = '' then

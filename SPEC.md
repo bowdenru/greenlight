@@ -63,9 +63,11 @@ Each line is a check the tests run.
 17. MCP `list_items` lists items with status and failed checks, for any staff role.
 18. A personal Claude key (Connect to Claude page) is shown once and stored only as a hash; it acts as its owner with only that role's tools (Approvers: `list_items`, `review_version`; Content Manager: `list_items`, `submit_version`, `mark_ready`).
 19. A revoked key stops working; only its owner or an Approver can revoke it.
-20. Board: every item is a card in Editing, In review, Approved, Ready to post or Posted. A drag does exactly what the matching button does, so the rule above still decides.
-21. Only an item that is ready to post can be marked posted; a posted item takes no new versions, reviews or status changes.
-22. Sending something back needs a note saying what to change.
+20. Board with Emily's columns: Request → Editing → Submitted → Revision → Approved → Posted → Archived. A drag does exactly what the matching button does, so the rule above still decides.
+21. Only an approved item can be marked posted; a posted item takes no new versions or reviews and can only be archived; archived is final.
+22. Sending something to Revision needs a note saying what to change.
+23. A new item always starts at the beginning (Request for Approvers, Editing for Content Managers); nobody can create one already approved, ready or posted.
+24. Approvers can file requests (name, type, due date, details).
 
 ## 6. Won't do, and open questions
 

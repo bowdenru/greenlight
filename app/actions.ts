@@ -131,33 +131,62 @@ export async function changePassword(form: FormData) {
 }
 
 // ── Board: each drag maps to the same database actions as the buttons, so the rule still applies ──
-export type Lane = 'editing' | 'in_review' | 'approved' | 'ready' | 'posted';
+export type Lane = 'request' | 'editing' | 'submitted' | 'revision' | 'approved' | 'posted' | 'archived';
 export async function moveCard(itemId: number, to: Lane, note?: string): Promise<{ ok: true; msg: string } | { ok: false; error: string }> {
   const sb = await userClient();
   const fail = (m: string) => ({ ok: false as const, error: friendly(m) });
   const { data: item } = await sb.from('items').select('id, title, status').eq('id', itemId).single();
-  if (!item) return fail('That post was not found.');
+  if (!item) return fail('That item was not found.');
   const { data: latest } = await sb.from('versions').select('id, number').eq('item_id', itemId).order('number', { ascending: false }).limit(1).maybeSingle();
   const done = (msg: string) => { revalidatePath('/board'); revalidatePath('/'); return { ok: true as const, msg }; };
+  const setStatus = async (st: string) => (await sb.from('items').update({ status: st }).eq('id', itemId)).error;
 
-  if (to === 'editing') {
-    if (['draft', 'changes_needed'].includes(item.status)) return done('Already in Editing.');
-    if (!latest) return fail('Nothing has been submitted yet.');
-    const { error } = await sb.from('reviews').insert({ version_id: latest.id, decision: 'changes_needed', note: note ?? '' });
-    return error ? fail(error.message) : done(`Sent back to Editing with your note.`);
+  switch (to) {
+    case 'editing': {
+      if (!['requested', 'changes_needed'].includes(item.status)) return fail('Only requests and revisions can be moved into Editing.');
+      const e = await setStatus('draft');
+      return e ? fail(e.message) : done('Moved to Editing.');
+    }
+    case 'revision': {
+      if (!latest) return fail('Nothing has been submitted yet.');
+      const { error } = await sb.from('reviews').insert({ version_id: latest.id, decision: 'changes_needed', note: note ?? '' });
+      return error ? fail(error.message) : done('Sent to Revision with your note.');
+    }
+    case 'approved': {
+      if (item.status !== 'in_review' || !latest) return fail('Only a submitted item can be approved.');
+      const { error } = await sb.from('reviews').insert({ version_id: latest.id, decision: 'approved', note: note ?? '' });
+      return error ? fail(error.message) : done(`Approved v${latest.number}.`);
+    }
+    case 'posted': {
+      if (item.status === 'approved') { const e = await setStatus('ready'); if (e) return fail(e.message); }
+      const e = await setStatus('posted');
+      return e ? fail(e.message) : done('Marked as posted.');
+    }
+    case 'archived': {
+      const e = await setStatus('archived');
+      return e ? fail(e.message) : done('Archived.');
+    }
+    case 'submitted':
+      return fail('To submit, open the item and upload a new version.');
+    default:
+      return fail('Requests are created with the New request button.');
   }
-  if (to === 'in_review') {
-    if (item.status === 'in_review') return done('Already in review.');
-    return fail('To send it for review, open the post and submit a new version.');
-  }
-  if (to === 'approved') {
-    if (item.status === 'approved') return done('Already approved.');
-    if (item.status !== 'in_review' || !latest) return fail('Only a post that is in review can be approved.');
-    const { error } = await sb.from('reviews').insert({ version_id: latest.id, decision: 'approved', note: note ?? '' });
-    return error ? fail(error.message) : done(`Approved v${latest.number}.`);
-  }
-  const { error } = await sb.from('items').update({ status: to }).eq('id', itemId);
-  return error ? fail(error.message) : done(to === 'ready' ? 'Marked ready to post.' : 'Marked as posted.');
+}
+
+export async function createRequest(form: FormData) {
+  const sb = await userClient();
+  const g = (k: string) => String(form.get(k) ?? '').trim();
+  const { error } = await sb.from('items').insert({
+    title: g('title') || null,
+    kind: g('kind') || 'other',
+    due_on: g('due_on') || null,
+    post_on: g('post_on') || null,
+    platforms: g('platforms'),
+    details: g('details'),
+  });
+  if (error) back('/board', error.message);
+  revalidatePath('/board');
+  back('/board', 'Request added.', 'ok');
 }
 
 export async function markPosted(form: FormData) {

@@ -1,14 +1,18 @@
 import { redirect } from 'next/navigation';
-import { me } from '../lib/supabase';
+import { me, KIND_LABEL } from '../lib/supabase';
 import { Board, type Card } from './Board';
+import { createRequest } from '../actions';
+import { SubmitButton } from '../components/SubmitButton';
+import { Flash } from '../components/Flash';
 
 export const dynamic = 'force-dynamic';
 
-export default async function BoardPage() {
+export default async function BoardPage({ searchParams }: { searchParams: Promise<{ error?: string; ok?: string; new?: string }> }) {
+  const { error, ok, new: showNew } = await searchParams;
   const { sb, profile } = await me();
   if (!profile) redirect('/login');
   const [{ data: items }, { data: versions }, { data: reviews }] = await Promise.all([
-    sb.from('items').select('id, title, platforms, post_on, status').order('post_on', { ascending: true, nullsFirst: false }),
+    sb.from('items').select('id, title, platforms, post_on, due_on, kind, status').order('due_on', { ascending: true, nullsFirst: false }),
     sb.from('versions').select('id, item_id, number'),
     sb.from('reviews').select('version_id, decision, note, created_at').order('created_at', { ascending: false }),
   ]);
@@ -21,16 +25,41 @@ export default async function BoardPage() {
   for (const r of reviews ?? []) if (!lastNote.has(r.version_id) && r.decision === 'changes_needed') lastNote.set(r.version_id, r.note);
   const cards: Card[] = (items ?? []).map((i) => {
     const v = latestV.get(i.id);
-    return { id: i.id, title: i.title, platforms: i.platforms, post_on: i.post_on, status: i.status, version: v?.number ?? 0,
-      note: i.status === 'changes_needed' && v ? lastNote.get(v.id) ?? null : null };
+    return { ...i, version: v?.number ?? 0, note: i.status === 'changes_needed' && v ? lastNote.get(v.id) ?? null : null };
   });
+  const approver = profile.role === 'approver';
   return (
     <>
-      <h1>Board</h1>
-      <p className="sub">Drag a card to move it. {profile.role === 'approver'
-        ? 'Drop it in Approved to sign off, or back in Editing to send it back with a note.'
-        : 'An Approver moves cards into Approved. Open a card to submit a new version.'}</p>
-      <Board cards={cards} approver={profile.role === 'approver'} />
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 16, flexWrap: 'wrap' }}>
+        <h1>Board</h1>
+        <a className="button" href={showNew ? '/board' : '/board?new=1'}>{showNew ? 'Close' : '+ New request'}</a>
+      </div>
+      <p className="sub">Drag a card to move it. {approver
+        ? 'Drop it in Approved to sign off, or in Revision to ask for changes.'
+        : 'Pull requests into Editing. Open a card to upload a new version.'}</p>
+      {error && <Flash kind="error">{error}</Flash>}
+      {ok && <Flash kind="ok">{ok}</Flash>}
+      {showNew && (
+        <form action={createRequest} className="card" style={{ maxWidth: 640, marginBottom: 20 }}>
+          <h2 style={{ marginTop: 0 }}>New request</h2>
+          <label htmlFor="title">Name</label>
+          <input id="title" name="title" required placeholder="e.g. Spring break splash pad reel" autoFocus />
+          <label htmlFor="kind">What is it?</label>
+          <select id="kind" name="kind" defaultValue="short_form">
+            {Object.entries(KIND_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+          </select>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            <div><label htmlFor="due_on">Due date (optional)</label><input id="due_on" name="due_on" type="date" /></div>
+            <div><label htmlFor="post_on">Post date (optional)</label><input id="post_on" name="post_on" type="date" /></div>
+          </div>
+          <label htmlFor="platforms">Where it posts (optional)</label>
+          <input id="platforms" name="platforms" placeholder="Instagram, Facebook, TikTok" />
+          <label htmlFor="details">Details (optional)</label>
+          <textarea id="details" name="details" rows={6} placeholder={'Title or hook:\nWhat to show:\nMusic or feel:\nMust include (offer, promo code, legal line):\nAnything to avoid:'} />
+          <div className="actions"><SubmitButton pendingText="Adding…">Add request</SubmitButton></div>
+        </form>
+      )}
+      <Board cards={cards} approver={approver} />
     </>
   );
 }

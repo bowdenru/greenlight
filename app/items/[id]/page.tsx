@@ -1,7 +1,7 @@
 import { Flash } from '../../components/Flash';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { me, CHECKS } from '../../lib/supabase';
+import { me, CHECKS, KIND_LABEL } from '../../lib/supabase';
 import { submitVersion, reviewVersion, markReady, markPosted } from '../../actions';
 import { SubmitButton } from '../../components/SubmitButton';
 import { StatusSign } from '../../components/StatusSign';
@@ -46,15 +46,16 @@ export default async function Item({ params, searchParams }: {
 
   return (
     <>
-      <p style={{ margin: '0 0 10px' }}><Link href="/" className="muted">← Back to the queue</Link></p>
+      <p style={{ margin: '0 0 10px' }}><Link href="/board" className="muted">← Back to the board</Link></p>
       <div style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>
         <h1>{item.title}</h1>
         <StatusSign status={item.status} />
       </div>
       <p className="sub">
-        {[item.platforms, item.post_on && `Posts ${new Date(item.post_on + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' })}`, promo && `${promo.name} (${promo.promo_code})`]
+        {[KIND_LABEL[item.kind], item.due_on && `Due ${new Date(item.due_on + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}`, item.platforms, item.post_on && `Posts ${new Date(item.post_on + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' })}`, promo && `${promo.name} (${promo.promo_code})`]
           .filter(Boolean).join('  ·  ')}
       </p>
+      {item.details && <div className="panel" style={{ whiteSpace: 'pre-wrap', marginBottom: 16 }}><h3>Request</h3>{item.details}</div>}
       {error && <Flash kind="error"><strong>Refused.</strong> {error}</Flash>}
       {ok && <Flash kind="ok">{ok}</Flash>}
 
