@@ -305,3 +305,39 @@ test('18. revoked keys stop working; only the owner or an Approver can revoke', 
   await assert.rejects(anonCall('select * from mcp_whoami($1)', [cmKey]), /not a valid Greenlight key|revoked/i);
   await assert.rejects(anonCall('select * from mcp_list_items($1, null)', [cmKey]), /not a valid Greenlight key|revoked/i);
 });
+
+// ── Board (Phase 1): Posted column and sent-back notes ─────────────────────
+async function setStatus(itemId, s, user = U.cm) {
+  return as(user, (c) => one(c, 'update items set status = $2 where id = $1 returning *', [itemId, s]));
+}
+
+test('19. only a ready item can be marked posted', async () => {
+  const item = await newItem();
+  const v = await submit(item.id);
+  await assert.rejects(setStatus(item.id, 'posted'), /ready to post/i);
+  await review(v.id, 'approved');
+  await assert.rejects(setStatus(item.id, 'posted'), /ready to post/i);
+  await markReady(item.id);
+  assert.equal((await setStatus(item.id, 'posted')).status, 'posted');
+});
+
+test('20. a posted item is locked: no new versions, no reviews, no status changes', async () => {
+  const item = await newItem();
+  const v = await submit(item.id);
+  await review(v.id, 'approved');
+  await markReady(item.id);
+  await setStatus(item.id, 'posted');
+  await assert.rejects(review(v.id, 'changes_needed', U.agm), /already posted/i);
+  await assert.rejects(submit(item.id, { ...ALL_PASS, check_brand: true }, U.cm), /already posted/i);
+  await assert.rejects(setStatus(item.id, 'ready'), /already posted|not by hand/i);
+  assert.equal(await status(item.id), 'posted');
+});
+
+test('21. sending something back needs a note saying what to change', async () => {
+  const item = await newItem();
+  const v = await submit(item.id);
+  await assert.rejects(
+    as(U.gm, (c) => c.query(`insert into reviews (version_id, decision, note) values ($1, 'changes_needed', '  ')`, [v.id])),
+    /say what to change/i);
+  assert.equal(await status(item.id), 'in_review');
+});

@@ -55,4 +55,5 @@ export const STATUS_LABEL: Record<string, string> = {
   changes_needed: 'Changes needed',
   approved: 'Approved',
   ready: 'Ready to post',
+  posted: 'Posted',
 };

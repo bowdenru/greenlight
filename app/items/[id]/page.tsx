@@ -2,7 +2,7 @@ import { Flash } from '../../components/Flash';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { me, CHECKS } from '../../lib/supabase';
-import { submitVersion, reviewVersion, markReady } from '../../actions';
+import { submitVersion, reviewVersion, markReady, markPosted } from '../../actions';
 import { SubmitButton } from '../../components/SubmitButton';
 import { StatusSign } from '../../components/StatusSign';
 import { Media } from '../../components/Media';
@@ -150,7 +150,19 @@ export default async function Item({ params, searchParams }: {
             </div>
           )}
 
-          {isCM && (
+          {item.status === 'ready' && (
+            <form action={markPosted} className="panel">
+              <input type="hidden" name="item_id" value={item.id} />
+              <h3>Went live?</h3>
+              <p className="muted">Mark it posted once it’s out. Posted items are locked.</p>
+              <SubmitButton className="wide secondary" pendingText="Saving…">Mark as posted</SubmitButton>
+            </form>
+          )}
+          {item.status === 'posted' && (
+            <div className="panel"><h3>Posted</h3><p className="muted" style={{ marginBottom: 0 }}>This one is live and locked. Start a new post for changes.</p></div>
+          )}
+
+          {isCM && item.status !== 'posted' && (
             <>
               <form action={markReady} className="panel">
                 <input type="hidden" name="item_id" value={item.id} />

@@ -63,6 +63,9 @@ Each line is a check the tests run.
 17. MCP `list_items` lists items with status and failed checks, for any staff role.
 18. A personal Claude key (Connect to Claude page) is shown once and stored only as a hash; it acts as its owner with only that role's tools (Approvers: `list_items`, `review_version`; Content Manager: `list_items`, `submit_version`, `mark_ready`).
 19. A revoked key stops working; only its owner or an Approver can revoke it.
+20. Board: every item is a card in Editing, In review, Approved, Ready to post or Posted. A drag does exactly what the matching button does, so the rule above still decides.
+21. Only an item that is ready to post can be marked posted; a posted item takes no new versions, reviews or status changes.
+22. Sending something back needs a note saying what to change.
 
 ## 6. Won't do, and open questions
 
