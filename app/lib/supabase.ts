@@ -50,9 +50,20 @@ export const CHECKS = [
 ] as const;
 
 export const STATUS_LABEL: Record<string, string> = {
-  draft: 'Draft',
-  in_review: 'In review',
-  changes_needed: 'Changes needed',
+  requested: 'Request',
+  draft: 'Editing',
+  in_review: 'Submitted',
+  changes_needed: 'Revision',
   approved: 'Approved',
   ready: 'Ready to post',
+  posted: 'Posted',
+  archived: 'Archived',
+};
+
+export const KIND_LABEL: Record<string, string> = {
+  short_form: 'Short form video',
+  long_form: 'Long form video',
+  photo: 'Photo / graphic',
+  sign: 'Sign / print',
+  other: 'Other',
 };

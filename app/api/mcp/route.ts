@@ -31,11 +31,11 @@ const TOOLS = [
     title: 'List posts and promos',
     description:
       'List Greenlight posts and promos with their item number, status, post date and latest version. ' +
-      'Optionally filter by status: draft, in_review, changes_needed, approved, ready. Read-only.',
+      'Optionally filter by status: requested, draft, in_review, changes_needed, approved, ready, posted, archived. Read-only.',
     inputSchema: {
       type: 'object',
       properties: {
-        status: { type: 'string', enum: ['draft', 'in_review', 'changes_needed', 'approved', 'ready'] },
+        status: { type: 'string', enum: ['requested', 'draft', 'in_review', 'changes_needed', 'approved', 'ready', 'posted', 'archived'] },
       },
     },
   },

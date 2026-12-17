@@ -129,3 +129,71 @@ export async function changePassword(form: FormData) {
   if (error) back('/account', error.message);
   back('/account', 'Password changed. Use the new one next time you sign in.', 'ok');
 }
+
+// ── Board: each drag maps to the same database actions as the buttons, so the rule still applies ──
+export type Lane = 'request' | 'editing' | 'submitted' | 'revision' | 'approved' | 'posted' | 'archived';
+export async function moveCard(itemId: number, to: Lane, note?: string): Promise<{ ok: true; msg: string } | { ok: false; error: string }> {
+  const sb = await userClient();
+  const fail = (m: string) => ({ ok: false as const, error: friendly(m) });
+  const { data: item } = await sb.from('items').select('id, title, status').eq('id', itemId).single();
+  if (!item) return fail('That item was not found.');
+  const { data: latest } = await sb.from('versions').select('id, number').eq('item_id', itemId).order('number', { ascending: false }).limit(1).maybeSingle();
+  const done = (msg: string) => { revalidatePath('/board'); revalidatePath('/'); return { ok: true as const, msg }; };
+  const setStatus = async (st: string) => (await sb.from('items').update({ status: st }).eq('id', itemId)).error;
+
+  switch (to) {
+    case 'editing': {
+      if (!['requested', 'changes_needed'].includes(item.status)) return fail('Only requests and revisions can be moved into Editing.');
+      const e = await setStatus('draft');
+      return e ? fail(e.message) : done('Moved to Editing.');
+    }
+    case 'revision': {
+      if (!latest) return fail('Nothing has been submitted yet.');
+      const { error } = await sb.from('reviews').insert({ version_id: latest.id, decision: 'changes_needed', note: note ?? '' });
+      return error ? fail(error.message) : done('Sent to Revision with your note.');
+    }
+    case 'approved': {
+      if (item.status !== 'in_review' || !latest) return fail('Only a submitted item can be approved.');
+      const { error } = await sb.from('reviews').insert({ version_id: latest.id, decision: 'approved', note: note ?? '' });
+      return error ? fail(error.message) : done(`Approved v${latest.number}.`);
+    }
+    case 'posted': {
+      if (item.status === 'approved') { const e = await setStatus('ready'); if (e) return fail(e.message); }
+      const e = await setStatus('posted');
+      return e ? fail(e.message) : done('Marked as posted.');
+    }
+    case 'archived': {
+      const e = await setStatus('archived');
+      return e ? fail(e.message) : done('Archived.');
+    }
+    case 'submitted':
+      return fail('To submit, open the item and upload a new version.');
+    default:
+      return fail('Requests are created with the New request button.');
+  }
+}
+
+export async function createRequest(form: FormData) {
+  const sb = await userClient();
+  const g = (k: string) => String(form.get(k) ?? '').trim();
+  const { error } = await sb.from('items').insert({
+    title: g('title') || null,
+    kind: g('kind') || 'other',
+    due_on: g('due_on') || null,
+    post_on: g('post_on') || null,
+    platforms: g('platforms'),
+    details: g('details'),
+  });
+  if (error) back('/board', error.message);
+  revalidatePath('/board');
+  back('/board', 'Request added.', 'ok');
+}
+
+export async function markPosted(form: FormData) {
+  const id = Number(form.get('item_id'));
+  const sb = await userClient();
+  const { error } = await sb.from('items').update({ status: 'posted' }).eq('id', id);
+  if (error) back(`/items/${id}`, error.message);
+  revalidatePath('/'); revalidatePath('/board');
+  back(`/items/${id}`, 'Marked as posted.', 'ok');
+}
