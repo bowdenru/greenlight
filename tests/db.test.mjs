@@ -497,3 +497,19 @@ test('33. the digest needs no password, hands each change out once, grouped per 
   assert.ok(got.every((r) => r.lines.length === 1 && /submitted/i.test(r.lines[0])));
   assert.equal((await anonCall(`select * from take_digest()`)).rows.length, 0);   // nothing sent twice
 });
+
+test('34. hidden sample cards vanish from the board, Claude and emails, and only the database owner can hide them', async () => {
+  await admin.query('delete from alert_queue');
+  const keep = await newItem();
+  const old = await newItem();
+  await assert.rejects(as(U.gm, (c) => c.query('update items set hidden = true where id = $1', [old.id])), /hide|permission denied/i);   // not from the app
+  await admin.query('update items set hidden = true where id = $1', [old.id]);                                       // owner (SQL editor) can
+  const seen = (await as(U.gm, (c) => c.query('select id from items where id = any($1)', [[keep.id, old.id]]))).rows.map((r) => r.id);
+  assert.deepEqual(seen.map(String), [String(keep.id)]);
+  const key = (await as(U.gm, (c) => one(c, `select create_mcp_key('gm34') as k`))).k;
+  const listed = (await anonCall('select * from mcp_list_items($1, null)', [key])).rows.map((r) => String(r.id));
+  assert.ok(listed.includes(String(keep.id)) && !listed.includes(String(old.id)));
+  await admin.query('delete from alert_queue');
+  await submit(old.id);                                       // activity on a hidden card emails nobody
+  assert.equal((await pending()).length, 0);
+});
