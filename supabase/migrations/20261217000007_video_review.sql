@@ -15,6 +15,7 @@ create table if not exists public.comments (
 create index if not exists comments_version on public.comments (version_id);
 alter table public.comments enable row level security;
 revoke all on public.comments from anon;
+revoke update, delete on public.comments from authenticated;
 grant select on public.comments to authenticated;
 grant insert (version_id, at_seconds, body) on public.comments to authenticated;
 drop policy if exists "staff read comments" on public.comments;
