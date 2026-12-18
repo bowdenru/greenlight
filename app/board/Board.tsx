@@ -2,8 +2,9 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
-import { moveCard, type Lane } from '../actions';
+import { moveCard, promoteIdea, dismissIdea, type Lane } from '../actions';
 
+export type Idea = { id: number; body: string; source: string; title: string; who: string | null };
 export type Card = { id: number; title: string; platforms: string; post_on: string | null; due_on: string | null; kind: string; status: string; version: number; note: string | null; who: string | null };
 
 // Emily's columns. Names live here so they're easy to rename.
@@ -37,7 +38,7 @@ function blocked(c: Card, to: Lane, approver: boolean): string | null {
 
 const fmt = (d: string | null) => (d ? new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) : '');
 
-export function Board({ cards: initial, approver }: { cards: Card[]; approver: boolean }) {
+export function Board({ cards: initial, approver, ideas = [] }: { cards: Card[]; approver: boolean; ideas?: Idea[] }) {
   const router = useRouter();
   const [cards, setCards] = useState(initial);
   const [drag, setDrag] = useState<Card | null>(null);
@@ -80,6 +81,22 @@ export function Board({ cards: initial, approver }: { cards: Card[]; approver: b
   return (
     <>
       <div className="board">
+        <section aria-label="Ideas" className="lane ideas">
+          <div className="lane-head"><h2>Ideas</h2><span className="n">{ideas.length}</span></div>
+          <p className="lane-hint">Pick the good ones</p>
+          {ideas.length === 0 && <p className="lane-hint">Use <a href="/?ideas=1">+ Add ideas</a> to paste a list from any AI.</p>}
+          {ideas.map((i) => (
+            <article key={i.id} className="card-b idea">
+              <div className="t">{i.title}</div>
+              {i.body.length > i.title.length + 4 && <div className="m idea-body">{i.body.slice(0, 220)}{i.body.length > 220 ? '…' : ''}</div>}
+              <div className="m">{[i.source, i.who].filter(Boolean).join(' · ')}</div>
+              <div className="idea-actions">
+                <form action={promoteIdea}><input type="hidden" name="idea_id" value={i.id} /><input type="hidden" name="body" value={i.body} /><button type="submit">Make request</button></form>
+                <form action={dismissIdea}><input type="hidden" name="idea_id" value={i.id} /><button type="submit" className="secondary">Dismiss</button></form>
+              </div>
+            </article>
+          ))}
+        </section>
         {LANES.map((l) => {
           const list = cards.filter((c) => l.holds.includes(c.status));
           const why = drag ? blocked(drag, l.key, approver) : '';

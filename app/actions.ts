@@ -225,3 +225,35 @@ export async function updateItem(form: FormData) {
   revalidatePath('/');
   back(`/items/${id}`, 'Request updated.', 'ok');
 }
+
+// ── Ideas: paste from any AI, then turn one into a Request ──
+export async function addIdeas(form: FormData) {
+  const { splitIdeas } = await import('./lib/ideas.mjs');
+  const sb = await userClient();
+  const source = String(form.get('source') ?? '').trim().slice(0, 60);
+  const ideas = splitIdeas(String(form.get('text') ?? '')).slice(0, 50);
+  if (!ideas.length) back('/?ideas=1', 'Paste at least one idea.');
+  const { error } = await sb.from('ideas').insert(ideas.map((body: string) => ({ body: body.slice(0, 4000), source })));
+  if (error) back('/?ideas=1', error.message);
+  revalidatePath('/');
+  back('/', `Added ${ideas.length} ${ideas.length === 1 ? 'idea' : 'ideas'}.`, 'ok');
+}
+
+export async function promoteIdea(form: FormData) {
+  const { ideaTitle } = await import('./lib/ideas.mjs');
+  const sb = await userClient();
+  const id = Number(form.get('idea_id'));
+  const title = String(form.get('title') ?? '').trim() || ideaTitle(String(form.get('body') ?? ''));
+  const { error } = await sb.rpc('promote_idea', { p_idea: id, p_title: title });
+  if (error) back('/', error.message.replace(/^Greenlight: /, ''));
+  revalidatePath('/');
+  back('/', `"${title}" is now a request.`, 'ok');
+}
+
+export async function dismissIdea(form: FormData) {
+  const sb = await userClient();
+  const { error } = await sb.rpc('dismiss_idea', { p_idea: Number(form.get('idea_id')) });
+  if (error) back('/', error.message.replace(/^Greenlight: /, ''));
+  revalidatePath('/');
+  back('/', 'Idea dismissed.', 'ok');
+}
