@@ -6,8 +6,15 @@ import { NavLinks } from './components/NavLinks';
 export const metadata = { title: 'Greenlight · Jellystone Park Zion', description: 'Nothing posts until it has the green light.' };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const { user, profile } = await me().catch(() => ({ user: null, profile: null }));
+  const { sb, user, profile } = await me().catch(() => ({ sb: null, user: null, profile: null }));
   const noAccess = !!user && !profile;
+  // "Needs you" count: Approvers see what's submitted; Content Managers see new requests and revisions.
+  let waiting = 0;
+  if (sb && profile) {
+    const mine = profile.role === 'approver' ? ['in_review'] : ['requested', 'changes_needed'];
+    const { count } = await sb.from('items').select('id', { count: 'exact', head: true }).in('status', mine);
+    waiting = count ?? 0;
+  }
   return (
     <html lang="en">
       <head>
@@ -21,7 +28,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body>
         <header className="top">
           <div className="top-inner">
-            <Link href="/" className="brand" aria-label="Greenlight, back to the queue">
+            <Link href="/" className="brand" aria-label="Greenlight, back to the board">
               <span className="lamp" aria-hidden="true" />
               <span>
                 <span className="wordmark">Greenlight</span>
@@ -30,7 +37,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </Link>
             {profile && (
               <nav aria-label="Main">
-                <NavLinks approver={profile.role === 'approver'} />
+                <NavLinks approver={profile.role === 'approver'} waiting={waiting} />
                 <a href="/account" className="who" title="Change your password">{profile.name}, {profile.role === 'approver' ? 'Approver' : 'Content Manager'}</a>
                 <form action="/auth/signout" method="post"><button className="link">Sign out</button></form>
               </nav>

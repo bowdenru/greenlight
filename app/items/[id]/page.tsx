@@ -2,7 +2,7 @@ import { Flash } from '../../components/Flash';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { me, CHECKS, KIND_LABEL } from '../../lib/supabase';
-import { submitVersion, reviewVersion, markReady, markPosted } from '../../actions';
+import { submitVersion, reviewVersion, markReady, markPosted, updateItem } from '../../actions';
 import { SubmitButton } from '../../components/SubmitButton';
 import { StatusSign } from '../../components/StatusSign';
 import { Review } from '../../components/Review';
@@ -58,16 +58,39 @@ export default async function Item({ params, searchParams }: {
 
   return (
     <>
-      <p style={{ margin: '0 0 10px' }}><Link href="/board" className="muted">← Back to the board</Link></p>
+      <p style={{ margin: '0 0 10px' }}><Link href="/" className="muted">← Back to the board</Link></p>
       <div style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>
         <h1>{item.title}</h1>
         <StatusSign status={item.status} />
       </div>
       <p className="sub">
-        {[KIND_LABEL[item.kind], item.due_on && `Due ${new Date(item.due_on + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}`, item.platforms, item.post_on && `Posts ${new Date(item.post_on + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' })}`, promo && `${promo.name} (${promo.promo_code})`]
+        {[item.assignee && `On it: ${name(item.assignee)}`, KIND_LABEL[item.kind], item.due_on && `Due ${new Date(item.due_on + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}`, item.platforms, item.post_on && `Posts ${new Date(item.post_on + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' })}`, promo && `${promo.name} (${promo.promo_code})`]
           .filter(Boolean).join('  ·  ')}
       </p>
       {item.details && <div className="panel" style={{ whiteSpace: 'pre-wrap', marginBottom: 16 }}><h3>Request</h3>{item.details}</div>}
+      {profile && !['posted', 'archived'].includes(item.status) && (
+        <details className="panel edit-req" style={{ marginBottom: 16 }}>
+          <summary>Edit request details</summary>
+          <form action={updateItem}>
+            <input type="hidden" name="item_id" value={item.id} />
+            <label htmlFor="e-title">Name</label>
+            <input id="e-title" name="title" defaultValue={item.title} required />
+            <label htmlFor="e-kind">What is it?</label>
+            <select id="e-kind" name="kind" defaultValue={item.kind}>
+              {Object.entries(KIND_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            </select>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <div><label htmlFor="e-due">Due date</label><input id="e-due" name="due_on" type="date" defaultValue={item.due_on ?? ''} /></div>
+              <div><label htmlFor="e-post">Post date</label><input id="e-post" name="post_on" type="date" defaultValue={item.post_on ?? ''} /></div>
+            </div>
+            <label htmlFor="e-plat">Where it posts</label>
+            <input id="e-plat" name="platforms" defaultValue={item.platforms} />
+            <label htmlFor="e-det">Details</label>
+            <textarea id="e-det" name="details" rows={5} defaultValue={item.details} />
+            <div className="actions"><SubmitButton pendingText="Saving…">Save changes</SubmitButton></div>
+          </form>
+        </details>
+      )}
       {error && <Flash kind="error"><strong>Refused.</strong> {error}</Flash>}
       {ok && <Flash kind="ok">{ok}</Flash>}
 

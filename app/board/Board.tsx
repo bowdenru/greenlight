@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
 import { moveCard, type Lane } from '../actions';
 
-export type Card = { id: number; title: string; platforms: string; post_on: string | null; due_on: string | null; kind: string; status: string; version: number; note: string | null };
+export type Card = { id: number; title: string; platforms: string; post_on: string | null; due_on: string | null; kind: string; status: string; version: number; note: string | null; who: string | null };
 
 // Emily's columns. Names live here so they're easy to rename.
 const LANES: { key: Lane; title: string; hint: string; holds: string[] }[] = [
@@ -49,6 +49,11 @@ export function Board({ cards: initial, approver }: { cards: Card[]; approver: b
   const [, start] = useTransition();
 
   useEffect(() => setCards(initial), [initial]);
+  // Pick up other people's moves every minute while the board is open.
+  useEffect(() => {
+    const t = setInterval(() => { if (document.visibilityState === 'visible' && !drag && !ask) router.refresh(); }, 60000);
+    return () => clearInterval(t);
+  }, [router, drag, ask]);
   useEffect(() => { if (toast) { const t = setTimeout(() => setToast(null), 4500); return () => clearTimeout(t); } }, [toast]);
 
   function go(card: Card, to: Lane, n?: string) {
@@ -92,7 +97,7 @@ export function Board({ cards: initial, approver }: { cards: Card[]; approver: b
                   onDragStart={(e) => { e.dataTransfer.setData('text/plain', String(c.id)); setDrag(c); }}
                   onDragEnd={() => { setDrag(null); setOver(null); }}>
                   <Link className="t" href={`/items/${c.id}`}>{c.title}</Link>
-                  <div className="m">{[KIND[c.kind], c.due_on ? `Due ${fmt(c.due_on)}` : c.post_on ? `Posts ${fmt(c.post_on)}` : '', c.version ? `v${c.version}` : ''].filter(Boolean).join(' · ')}</div>
+                  <div className="m">{[c.who && ['draft', 'in_review', 'changes_needed'].includes(c.status) ? c.who : '', KIND[c.kind], c.due_on ? `Due ${fmt(c.due_on)}` : c.post_on ? `Posts ${fmt(c.post_on)}` : '', c.version ? `v${c.version}` : ''].filter(Boolean).join(' · ')}</div>
                   {c.status === 'ready' && <span className="tag draft">Ready to post</span>}
                   {c.note && <div className="note">{c.note}</div>}
                 </article>

@@ -66,7 +66,7 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
                   <div key={d} role="gridcell" className={`cal-day${inMonth(d) ? '' : ' other'}${d === today ? ' today' : ''}`}>
                     <div className="cal-date">{Number(d.slice(8))}</div>
                     {canPlan && d >= today && (
-                      <Link className="cal-add" href={`/?date=${d}#new`} aria-label={`Start a post for ${d}`}>+ Post</Link>
+                      <Link className="cal-add" href={`/queue?date=${d}#new`} aria-label={`Start a post for ${d}`}>+ Post</Link>
                     )}
                     {lanes.map((p) => {
                       if (p.starts_on > d || p.ends_on < d) return <div key={p.id} className="band empty" aria-hidden="true">{'\u00a0'}</div>;

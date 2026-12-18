@@ -71,6 +71,9 @@ Each line is a check the tests run.
 25. Video review: a cut is uploaded into Greenlight (private storage, staff only) or linked; staff leave comments pinned to a moment, shown as markers on the timeline.
 26. Comments are never edited or deleted; they can only be marked resolved or reopened.
 27. Only staff can upload or view files in the media bucket; signed-out visitors see nothing.
+28. Pulling a request into Editing assigns it to that person; the card shows who is on it.
+29. Request details (name, type, dates, details) can be edited until the item is posted.
+30. The board is the home page; the old queue is "My work".
 
 ## 6. Won't do, and open questions
 
