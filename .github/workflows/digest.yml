@@ -9,5 +9,4 @@ jobs:
     steps:
       - name: Send the 30-minute summary (only if something changed)
         run: |
-          curl -fsS -X POST https://greenlight-beta-ten.vercel.app/api/digest \
-            -H "Authorization: Bearer ${{ secrets.DIGEST_SECRET }}"
+          curl -fsS -X POST https://greenlight-beta-ten.vercel.app/api/digest

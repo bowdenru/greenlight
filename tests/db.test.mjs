@@ -488,14 +488,12 @@ test('32. board changes are collected for the right people, never for the person
   assert.match(rows[0].line, /comment/i);
 });
 
-test('33. the digest is handed out only with the secret, once, grouped per person', async () => {
+test('33. the digest needs no password, hands each change out once, grouped per person', async () => {
   await admin.query('delete from alert_queue');
-  await admin.query(`delete from digest_secret; insert into digest_secret (hash) values (encode(extensions.digest('s3cret', 'sha256'), 'hex'))`);
   const item = await newItem();
   await submit(item.id);
-  await assert.rejects(anonCall(`select * from take_digest('wrong')`), /not allowed/i);
-  const got = (await anonCall(`select * from take_digest('s3cret')`)).rows;
+  const got = (await anonCall(`select * from take_digest()`)).rows;
   assert.equal(got.length, 3);                               // one row per Approver
   assert.ok(got.every((r) => r.lines.length === 1 && /submitted/i.test(r.lines[0])));
-  assert.equal((await anonCall(`select * from take_digest('s3cret')`)).rows.length, 0);
+  assert.equal((await anonCall(`select * from take_digest()`)).rows.length, 0);   // nothing sent twice
 });
