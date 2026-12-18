@@ -80,7 +80,7 @@ Each line is a check the tests run.
 34. Sample and test cards can be hidden (never deleted) by the database owner; hidden cards are left off the board, calendar, My work, Claude and the summary emails. The app and Claude cannot hide or unhide anything.
 35. Ideas come before Request: anyone signed in can paste ideas from any AI (each list line becomes a card) and turn one into a Request or dismiss it. A promoted idea always enters as a Request, never further along; ideas are never edited or deleted.
 37. Simple mode: every item page shows a 5-step progress strip, one "next step" box saying whose turn it is, and only the one action that fits the viewer's role; details, earlier versions and history are folded away. Board cards say whose turn it is. Everything works on a phone: one column at a time with tabs, big buttons, and a short top bar (Board, My work, More).
-38. The top bar lists every page in one row, most-used first (Board, My work, Calendar, How it works, Promotions, Team, Connect Claude), then your name and Sign out; on a phone the row scrolls sideways. A "How it works" guide explains the steps, the one rule, each role's job and the brand checks.
+38. The top bar lists every page in one row, most-used first (Board, My work, Calendar, How it works, Promotions, Team, Connect your AI), then your name and Sign out; on a phone the row scrolls sideways. A "How it works" guide explains the steps, the one rule, each role's job and the brand checks.
 36. The footer no longer says "Demo data only" (live since 12/18/2026).
 
 ## 6. Won't do, and open questions

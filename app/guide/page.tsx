@@ -75,7 +75,7 @@ export default async function Guide() {
         <ul>
           <li><b>On your phone:</b> it all works. Use the tabs above the board to switch columns, then tap a card. On a computer you can also drag cards.</li>
           <li><b>Nothing is lost:</b> every version, note and decision is kept in the card’s history. Posted cards are locked.</li>
-          <li><b>Claude:</b> under <Link href="/connect">Connect Claude</Link> you can link your own Claude to add ideas, create requests and read cards by chat. It can never do more than you can.</li>
+          <li><b>Your AI:</b> under <Link href="/connect">Connect your AI</Link> you can link Claude, ChatGPT or another AI that supports connectors, then create requests, leave notes and read cards by chat. It can never do more than you can.</li>
           <li><b>Password:</b> click your name in the top bar to change it.</li>
           <li><b>Coming soon:</b> scheduling approved posts straight to Metricool from the card.</li>
         </ul>

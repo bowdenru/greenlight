@@ -18,16 +18,16 @@ export default async function Connect() {
   const name = (id: string) => people?.find((p) => p.id === id)?.name ?? 'Someone';
   const isApprover = profile?.role === 'approver';
   const can = isApprover
-    ? 'see what’s waiting for approval, and approve or send back posts'
-    : 'see the queue, submit new versions, and mark approved posts ready';
+    ? 'see the board, read any post in full, create requests, leave notes, and approve or send back posts'
+    : 'see the board, read any post in full, create and edit requests, leave notes, and send new versions for review';
 
   return (
     <>
-      <h1>Connect to Claude</h1>
-      <p className="sub">Ask your own Claude about Greenlight in plain words. As {isApprover ? 'an Approver' : 'the Content Manager'}, your Claude can {can}. Every Greenlight rule still applies, and it can never do more than you can.</p>
+      <h1>Connect your AI</h1>
+      <p className="sub">Use Greenlight by chatting with your own AI assistant, like Claude or ChatGPT. As {isApprover ? 'an Approver' : 'the Content Manager'}, your AI can {can}. Every Greenlight rule still applies, and it can never do more than you can.</p>
       <div className="layout">
         <section>
-          <h2 style={{ marginTop: 0 }}>{isApprover ? 'Claude connections' : 'Your Claude connections'}</h2>
+          <h2 style={{ marginTop: 0 }}>{isApprover ? 'AI connections' : 'Your AI connections'}</h2>
           <div className="scroll"><table>
             <thead><tr>{isApprover && <th>Person</th>}<th>Name</th><th>Ends in</th><th>Made</th><th>Last used</th><th></th></tr></thead>
             <tbody>
