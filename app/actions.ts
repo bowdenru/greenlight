@@ -257,3 +257,12 @@ export async function dismissIdea(form: FormData) {
   revalidatePath('/');
   back('/', 'Idea dismissed.', 'ok');
 }
+
+// One-button steps from the item page: start editing, post, archive. Same rules as dragging on the board.
+export async function stepAction(form: FormData) {
+  const id = Number(form.get('item_id'));
+  const to = String(form.get('to')) as Lane;
+  const r = await moveCard(id, to);
+  if (r.ok) back(`/items/${id}`, r.msg, 'ok');
+  else back(`/items/${id}`, (r as { error: string }).error);
+}

@@ -22,6 +22,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap" />
         <meta name="theme-color" content="#4a3426" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
         <meta name="apple-mobile-web-app-title" content="Greenlight" />
       </head>
@@ -32,14 +33,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <span className="lamp" aria-hidden="true" />
               <span>
                 <span className="wordmark">Greenlight</span>
-                <span className="place" style={{ display: 'block' }}>Jellystone Park Zion marketing desk</span>
+                <span className="place">Jellystone Park Zion</span>
               </span>
             </Link>
             {profile && (
               <nav aria-label="Main">
-                <NavLinks approver={profile.role === 'approver'} waiting={waiting} />
-                <a href="/account" className="who" title="Change your password">{profile.name}, {profile.role === 'approver' ? 'Approver' : 'Content Manager'}</a>
-                <form action="/auth/signout" method="post"><button className="link">Sign out</button></form>
+                <NavLinks approver={profile.role === 'approver'} waiting={waiting} who={`${profile.name.split(' (')[0]} · ${profile.role === 'approver' ? 'Approver' : 'Content Manager'}`} />
               </nav>
             )}
           </div>

@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation';
 import { me, KIND_LABEL } from '../lib/supabase';
 import { Board, type Card } from './Board';
 import { createRequest, addIdeas } from '../actions';
-import { ideaTitle } from '../lib/ideas.mjs';
+import { ideaTitle, ideaBlurb } from '../lib/ideas.mjs';
 import { SubmitButton } from '../components/SubmitButton';
 import { Flash } from '../components/Flash';
 
@@ -32,20 +32,18 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
     const { assignee, ...rest } = i;
     return { ...rest, who: first(assignee), version: v?.number ?? 0, note: i.status === 'changes_needed' && v ? lastNote.get(v.id) ?? null : null };
   });
-  const ideas = (ideaRows ?? []).map((i) => ({ id: i.id, body: i.body, source: i.source, title: ideaTitle(i.body), who: first(i.created_by) }));
+  const ideas = (ideaRows ?? []).map((i) => ({ id: i.id, body: i.body, source: i.source, title: ideaTitle(i.body), blurb: ideaBlurb(i.body), who: first(i.created_by) }));
   const approver = profile.role === 'approver';
   return (
     <>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 16, flexWrap: 'wrap' }}>
         <h1>Board</h1>
         <div style={{ display: 'flex', gap: 8 }}>
-          <a className="button secondary" href={showIdeas ? '/' : '/?ideas=1'}>{showIdeas ? 'Close' : '+ Add ideas'}</a>
-          <a className="button" href={showNew ? '/' : '/?new=1'}>{showNew ? 'Close' : '+ New request'}</a>
+          <a className="button secondary" href={showIdeas ? '/' : '/?ideas=1'}>{showIdeas ? 'Close' : '+ Ideas'}</a>
+          <a className="button" href={showNew ? '/' : '/?new=1'}>{showNew ? 'Close' : '+ Request'}</a>
         </div>
       </div>
-      <p className="sub">Drag a card to move it. {approver
-        ? 'Drop it in Approved to sign off, or in Revision to ask for changes.'
-        : 'Pull requests into Editing. Open a card to upload a new version.'}</p>
+      <p className="sub">Tap a card to see its next step. <span className="desk-only">On a computer you can also drag cards between columns.</span></p>
       {error && <Flash kind="error">{error}</Flash>}
       {ok && <Flash kind="ok">{ok}</Flash>}
       {showIdeas && (

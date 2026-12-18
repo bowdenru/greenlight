@@ -3,8 +3,9 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
 import { moveCard, promoteIdea, dismissIdea, type Lane } from '../actions';
+import { nextStep } from '../lib/nextstep.mjs';
 
-export type Idea = { id: number; body: string; source: string; title: string; who: string | null };
+export type Idea = { id: number; body: string; source: string; title: string; blurb: string; who: string | null };
 export type Card = { id: number; title: string; platforms: string; post_on: string | null; due_on: string | null; kind: string; status: string; version: number; note: string | null; who: string | null };
 
 // Emily's columns. Names live here so they're easy to rename.
@@ -39,6 +40,17 @@ function blocked(c: Card, to: Lane, approver: boolean): string | null {
 const fmt = (d: string | null) => (d ? new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) : '');
 
 export function Board({ cards: initial, approver, ideas = [] }: { cards: Card[]; approver: boolean; ideas?: Idea[] }) {
+  const role = approver ? 'approver' : 'content_manager';
+  // Whose turn, in plain words, for the small line on each card.
+  const turnOf = (c: Card) => {
+    const s = nextStep(c.status, role);
+    if (s.turn === 'editor') return { text: c.who ? `${c.who}’s turn` : 'Editor’s turn', mine: !approver };
+    if (s.turn === 'approver') return { text: 'Needs review', mine: approver };
+    if (s.turn === 'anyone') return { text: 'Ready to post', mine: true };
+    return null;
+  };
+  // On a phone, one column at a time with tabs; on a computer, all columns.
+  const [tab, setTab] = useState<string>(approver ? 'submitted' : 'request');
   const router = useRouter();
   const [cards, setCards] = useState(initial);
   const [drag, setDrag] = useState<Card | null>(null);
@@ -80,15 +92,22 @@ export function Board({ cards: initial, approver, ideas = [] }: { cards: Card[];
 
   return (
     <>
+      <div className="lane-tabs" role="tablist" aria-label="Columns">
+        {[{ key: 'ideas', title: 'Ideas', n: ideas.length }, ...LANES.map((l) => ({ key: l.key as string, title: l.title, n: cards.filter((c) => l.holds.includes(c.status)).length }))].map((t) => (
+          <button key={t.key} role="tab" aria-selected={tab === t.key} className={tab === t.key ? 'on' : ''} onClick={() => setTab(t.key)}>
+            {t.title}{t.n > 0 && <span className="n">{t.n}</span>}
+          </button>
+        ))}
+      </div>
       <div className="board">
-        <section aria-label="Ideas" className="lane ideas">
+        <section aria-label="Ideas" className={`lane ideas ${tab === 'ideas' ? 'tab-on' : ''}`}>
           <div className="lane-head"><h2>Ideas</h2><span className="n">{ideas.length}</span></div>
           <p className="lane-hint">Pick the good ones</p>
           {ideas.length === 0 && <p className="lane-hint">Use <a href="/?ideas=1">+ Add ideas</a> to paste a list from any AI.</p>}
           {ideas.map((i) => (
             <article key={i.id} className="card-b idea">
               <div className="t">{i.title}</div>
-              {i.body.length > i.title.length + 4 && <div className="m idea-body">{i.body.slice(0, 220)}{i.body.length > 220 ? '…' : ''}</div>}
+              {i.blurb && <div className="m idea-body">{i.blurb}</div>}
               <div className="m">{[i.source, i.who].filter(Boolean).join(' · ')}</div>
               <div className="idea-actions">
                 <form action={promoteIdea}><input type="hidden" name="idea_id" value={i.id} /><input type="hidden" name="body" value={i.body} /><button type="submit">Make request</button></form>
@@ -102,7 +121,7 @@ export function Board({ cards: initial, approver, ideas = [] }: { cards: Card[];
           const why = drag ? blocked(drag, l.key, approver) : '';
           return (
             <section key={l.key} aria-label={l.title}
-              className={`lane ${over === l.key ? (why ? 'blocked' : 'over') : ''}`}
+              className={`lane ${over === l.key ? (why ? 'blocked' : 'over') : ''} ${tab === l.key ? 'tab-on' : ''}`}
               onDragOver={(e) => { e.preventDefault(); setOver(l.key); }}
               onDragLeave={() => setOver((o) => (o === l.key ? null : o))}
               onDrop={(e) => { e.preventDefault(); drop(l.key); }}>
@@ -112,10 +131,11 @@ export function Board({ cards: initial, approver, ideas = [] }: { cards: Card[];
                 <article key={c.id} draggable={c.status !== 'archived'}
                   className={`card-b ${drag?.id === c.id ? 'dragging' : ''} ${busy === c.id ? 'busy' : ''}`}
                   onDragStart={(e) => { e.dataTransfer.setData('text/plain', String(c.id)); setDrag(c); }}
-                  onDragEnd={() => { setDrag(null); setOver(null); }}>
+                  onDragEnd={() => { setDrag(null); setOver(null); }}
+                  onClick={(e) => { if (!(e.target as HTMLElement).closest('a')) router.push(`/items/${c.id}`); }}>
                   <Link className="t" href={`/items/${c.id}`}>{c.title}</Link>
-                  <div className="m">{[c.who && ['draft', 'in_review', 'changes_needed'].includes(c.status) ? c.who : '', KIND[c.kind], c.due_on ? `Due ${fmt(c.due_on)}` : c.post_on ? `Posts ${fmt(c.post_on)}` : '', c.version ? `v${c.version}` : ''].filter(Boolean).join(' · ')}</div>
-                  {c.status === 'ready' && <span className="tag draft">Ready to post</span>}
+                  <div className="m">{[KIND[c.kind], c.due_on ? `Due ${fmt(c.due_on)}` : c.post_on ? `Posts ${fmt(c.post_on)}` : '', c.version ? `v${c.version}` : ''].filter(Boolean).join(' · ')}</div>
+                  {(() => { const t = turnOf(c); return t ? <span className={`turn-tag ${t.mine ? 'mine' : ''}`}>{t.text}</span> : null; })()}
                   {c.note && <div className="note">{c.note}</div>}
                 </article>
               ))}
