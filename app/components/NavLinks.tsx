@@ -7,7 +7,7 @@ export function NavLinks({ approver, waiting = 0, who }: { approver: boolean; wa
   const path = usePathname();
   const links: [string, string][] = [
     ['/', 'Board'], ['/queue', 'My work'], ['/calendar', 'Calendar'], ['/guide', 'How it works'],
-    ['/promotions', 'Promotions'], ...(approver ? [['/team', 'Team'] as [string, string]] : []), ['/connect', 'Connect Claude'],
+    ['/promotions', 'Promotions'], ...(approver ? [['/team', 'Team'] as [string, string]] : []), ['/connect', 'Connect your AI'],
   ];
   const here = (href: string) => href === '/' ? path === '/' || path === '/board' || path.startsWith('/items') : path.startsWith(href);
   return (

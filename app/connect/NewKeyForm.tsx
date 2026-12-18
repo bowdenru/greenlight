@@ -10,11 +10,11 @@ export function NewKeyForm({ origin }: { origin: string }) {
   return (
     <>
       <form action={action} className="panel">
-        <h3>Connect your Claude</h3>
-        <p className="muted">Makes a private address for your own Claude. It acts as you, with your role’s powers only.</p>
+        <h3>Connect your AI</h3>
+        <p className="muted">Makes a private address for your own AI. It acts as you, with your role’s powers only. Name it after the AI or device, like “ChatGPT on my phone”.</p>
         <label htmlFor="label">Name this connection</label>
         <input id="label" name="label" placeholder="Office computer" />
-        <div className="actions"><SubmitButton pendingText="Making it…">Make my Claude connection</SubmitButton></div>
+        <div className="actions"><SubmitButton pendingText="Making it…">Make my AI connection</SubmitButton></div>
         {state.error && <p className="error" style={{ marginTop: 12 }}>{state.error}</p>}
       </form>
       {state.key && (
@@ -28,9 +28,14 @@ export function NewKeyForm({ origin }: { origin: string }) {
             </button>
           </div>
           <ol className="steps">
-            <li>In Claude, open <b>Settings</b>, then <b>Connectors</b>, then <b>Add custom connector</b>.</li>
+            <li>In your AI’s settings, add a <b>custom connector</b> (some AIs call it an <b>app</b> or <b>MCP server</b>).
+              <ul>
+                <li><b>Claude:</b> Settings → Connectors → Add custom connector.</li>
+                <li><b>ChatGPT:</b> Settings → Apps &amp; Connectors → Advanced, turn on Developer mode, then Create.</li>
+              </ul></li>
             <li>Name it <b>Greenlight</b>, paste the address above, and leave sign-in off.</li>
-            <li>Start a new chat, turn Greenlight on, and try: <i>“What’s waiting for my approval in Greenlight?”</i></li>
+            <li>Start a new chat, turn Greenlight on, and try: <i>“What’s waiting on me in Greenlight?”</i></li>
+            <li className="muted">Not every AI can connect yet (Grok, for example). With those, just paste their ideas into <b>+ Ideas</b> on the board.</li>
           </ol>
         </div>
       )}
