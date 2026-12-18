@@ -127,7 +127,7 @@ export default async function Item({ params, searchParams }: {
                   </div>
                 )}
                 {isLatest && (
-                  <Review versionId={v.id} url={playUrl.get(v.id) ?? null} canComment={!!profile && item.status !== 'archived'}
+                  <Review key={v.id} versionId={v.id} url={playUrl.get(v.id) ?? null} fileKey={v.media_url} canComment={!!profile && item.status !== 'archived'}
                     notes={(cdata ?? []).filter((c) => c.version_id === v.id).map((c) => ({
                       id: c.id, at_seconds: c.at_seconds == null ? null : Number(c.at_seconds), body: c.body,
                       author: `${name(c.author)}, ${when(c.created_at)}`, created_at: c.created_at, resolved: !!c.resolved_at }))} />

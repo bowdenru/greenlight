@@ -8,7 +8,12 @@ export type Note = { id: number; at_seconds: number | null; body: string; author
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 // The Frame.io part: watch the cut, pause anywhere, leave a note pinned to that moment.
-export function Review({ versionId, url, notes, canComment }: { versionId: number; url: string | null; notes: Note[]; canComment: boolean }) {
+export function Review({ versionId, url: freshUrl, fileKey, notes, canComment }: { versionId: number; url: string | null; fileKey?: string | null; notes: Note[]; canComment: boolean }) {
+  // Private files get a new short-lived link on every page refresh. Keep the first one while the file
+  // is the same, so posting a comment doesn't reload the video and send it back to 0:00.
+  const [url, setUrl] = useState(freshUrl);
+  const [key, setKey] = useState(fileKey ?? freshUrl);
+  if ((fileKey ?? freshUrl) !== key) { setKey(fileKey ?? freshUrl); setUrl(freshUrl); }
   const router = useRouter();
   const vid = useRef<HTMLVideoElement>(null);
   const [t, setT] = useState(0);
@@ -80,7 +85,7 @@ export function Review({ versionId, url, notes, canComment }: { versionId: numbe
 
       {canComment && (
         <form className="comment-box" onSubmit={send}>
-          <textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder={isVideo ? 'Pause where you want a change, then type your note…' : 'Type a note about this version…'} rows={2} />
+          <textarea value={body} onChange={(e) => setBody(e.target.value)} onFocus={() => vid.current?.pause()} placeholder={isVideo ? 'Pause where you want a change, then type your note…' : 'Type a note about this version…'} rows={2} />
           <div className="row">
             {isVideo && (
               <label className="check" style={{ margin: 0 }}>
