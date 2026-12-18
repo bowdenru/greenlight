@@ -2,27 +2,24 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
-// Two everyday links up front; everything else lives under "More" so the bar fits one line on a phone.
+// Every page in one row, most-used on the left. On a phone the row scrolls sideways.
 export function NavLinks({ approver, waiting = 0, who }: { approver: boolean; waiting?: number; who: string }) {
   const path = usePathname();
-  const onBoard = path === '/' || path === '/board' || path.startsWith('/items');
-  const more = [['/calendar', 'Calendar'], ['/promotions', 'Promotions'], ...(approver ? [['/team', 'Team']] : []), ['/connect', 'Connect Claude'], ['/account', 'Change password']];
-  const inMore = more.some(([h]) => path.startsWith(h));
+  const links: [string, string][] = [
+    ['/', 'Board'], ['/queue', 'My work'], ['/calendar', 'Calendar'], ['/guide', 'How it works'],
+    ['/promotions', 'Promotions'], ...(approver ? [['/team', 'Team'] as [string, string]] : []), ['/connect', 'Connect Claude'],
+  ];
+  const here = (href: string) => href === '/' ? path === '/' || path === '/board' || path.startsWith('/items') : path.startsWith(href);
   return (
     <>
-      <Link href="/" aria-current={onBoard ? 'page' : undefined}>Board</Link>
-      <Link href="/queue" aria-current={path.startsWith('/queue') ? 'page' : undefined}>
-        My work
-        {waiting > 0 && <span className="badge" aria-label={`${waiting} waiting for you`}>{waiting}</span>}
-      </Link>
-      <details className="more">
-        <summary aria-current={inMore ? 'page' : undefined}>More</summary>
-        <div className="more-menu">
-          <span className="more-who">{who}</span>
-          {more.map(([href, label]) => <Link key={href} href={href}>{label}</Link>)}
-          <form action="/auth/signout" method="post"><button className="link">Sign out</button></form>
-        </div>
-      </details>
+      {links.map(([href, label]) => (
+        <Link key={href} href={href} aria-current={here(href) ? 'page' : undefined}>
+          {label}
+          {href === '/queue' && waiting > 0 && <span className="badge" aria-label={`${waiting} waiting for you`}>{waiting}</span>}
+        </Link>
+      ))}
+      <Link href="/account" className="who" aria-current={path.startsWith('/account') ? 'page' : undefined} title="Your account and password">{who}</Link>
+      <form action="/auth/signout" method="post"><button className="link">Sign out</button></form>
     </>
   );
 }

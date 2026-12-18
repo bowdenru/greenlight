@@ -93,7 +93,7 @@ export default async function Item({ params, searchParams }: {
         ))}
       </ol>
 
-      {error && <Flash kind="error"><strong>Didn’t work.</strong> {error}</Flash>}
+      {error && <Flash kind="error"><strong>Didn’t work.</strong> {error.charAt(0).toUpperCase() + error.slice(1)}</Flash>}
       {ok && <Flash kind="ok">{ok}</Flash>}
 
       <section className={`next ${step.action ? 'yours' : ''}`} aria-label="Next step">
