@@ -42,11 +42,11 @@ export async function me() {
 }
 
 export const CHECKS = [
-  ['check_real_photos', 'Real photos and video only (no AI-made or AI-altered park imagery)'],
+  ['check_real_photos', 'Real footage only (no AI-made or AI-altered park shots)'],
   ['check_no_closed', 'No closed or off-season attractions in frame'],
-  ['check_brand', 'Brand fonts and colors'],
-  ['check_legal', 'Required legal or offer line present'],
-  ['check_safe_area', 'Text inside the 4:5 safe area'],
+  ['check_safe_area', 'Captions and on-screen text are correct (spelling, dates, prices) and readable'],
+  ['check_brand', 'Brand look: logo, fonts and colors'],
+  ['check_legal', 'Required offer or legal line is there (if it is a promo)'],
 ] as const;
 
 export const STATUS_LABEL: Record<string, string> = {
