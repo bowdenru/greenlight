@@ -360,3 +360,30 @@ button.big { padding: 14px 18px; font-size: 16.5px; border-radius: 10px; }
   .two-buttons { grid-template-columns: 1fr; }
   input, select, textarea { font-size: 16px; }
 }
+
+/* Full top row (replaces the More menu) */
+.top nav { overflow-x: auto; scrollbar-width: none; }
+.top nav::-webkit-scrollbar { display: none; }
+.top nav a { white-space: nowrap; }
+.top nav .who { opacity: .85; font-size: 14px; font-weight: 400; }
+@media (max-width: 1000px) {
+  .top-inner { flex-wrap: wrap; }
+  .top nav { flex-basis: 100%; margin: 0 -12px; padding: 0 12px 2px; }
+}
+
+/* How it works */
+.guide { max-width: 860px; }
+.guide .card { margin-bottom: 16px; }
+.guide h2 { font-size: 18px; margin: 0 0 8px; }
+.guide ul, .guide ol { margin: 0; padding-left: 20px; }
+.guide li { margin: 6px 0; }
+.guide-flow { list-style: none; padding: 0 !important; display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin: 18px 0 20px !important; }
+.guide-flow li { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 10px 8px; text-align: center; margin: 0; }
+.guide-flow b { display: block; color: var(--juniper); }
+.guide-flow span { font-size: 12.5px; color: var(--muted); }
+.guide-roles { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.guide .card.mine { border: 2px solid var(--juniper); }
+@media (max-width: 700px) {
+  .guide-flow { grid-template-columns: repeat(3, 1fr); }
+  .guide-roles { grid-template-columns: 1fr; }
+}
