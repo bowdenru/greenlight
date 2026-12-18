@@ -75,8 +75,9 @@ Each line is a check the tests run.
 29. Request details (name, type, dates, details) can be edited until the item is posted.
 30. The board is the home page; the old queue is "My work".
 31. Email alerts come as one summary per person every 30 minutes, only when something changed: Approvers hear about submissions and comments; Content Managers hear about requests, revisions, approvals and comments. Nobody hears about their own changes; demo logins get nothing.
-33. The Claude connector (personal keys) can also read one item in full, create items, edit details and add comments, always as the key's owner and under the same rules.
 32. The brand checklist is written for video: real footage, no closed attractions, captions correct, brand look, offer/legal line.
+33. The Claude connector (personal keys) can also read one item in full, create items, edit details and add comments, always as the key's owner and under the same rules.
+34. Sample and test cards can be hidden (never deleted) by the database owner; hidden cards are left off the board, calendar, My work, Claude and the summary emails. The app and Claude cannot hide or unhide anything.
 
 ## 6. Won't do, and open questions
 
