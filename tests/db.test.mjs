@@ -421,3 +421,12 @@ test('28. request details can be edited until it is posted', async () => {
   await postIt(req.id);
   await assert.rejects(as(U.gm, (c) => c.query(`update items set details = 'late change' where id = $1`, [req.id])), /already posted/i);
 });
+
+// ── Email alerts: who gets told ─────────────────────────────────────────────
+test('29. staff can look up who to alert; signed-out visitors and people without a role cannot', async () => {
+  const approvers = await as(U.cm, (c) => c.query(`select email from alert_emails('approver')`));
+  assert.deepEqual(approvers.rows.map((r) => r.email).sort(), ['agm@demo.test', 'cmApprover@demo.test', 'gm@demo.test']);
+  const cms = await as(U.gm, (c) => c.query(`select email from alert_emails('content_manager')`));
+  assert.deepEqual(cms.rows.map((r) => r.email), ['cm@demo.test']);
+  await assert.rejects(anonCall(`select * from alert_emails('approver')`), /permission denied/i);
+});
