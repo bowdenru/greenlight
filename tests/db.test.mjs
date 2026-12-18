@@ -430,3 +430,38 @@ test('29. staff can look up who to alert; signed-out visitors and people without
   assert.deepEqual(cms.rows.map((r) => r.email), ['cm@demo.test']);
   await assert.rejects(anonCall(`select * from alert_emails('approver')`), /permission denied/i);
 });
+
+// ── Claude connector: create, edit, read details, comment ───────────────────
+test('30. a key can create an item with full details, edit it, and read it all back', async () => {
+  const cmKey = (await as(U.cm, (c) => one(c, `select create_mcp_key('cm') as k`))).k;
+  const gmKey = (await as(U.gm, (c) => one(c, `select create_mcp_key('gm') as k`))).k;
+  const id = (await anonCall(`select mcp_create_item($1, 'Reel 8: canyon sunrise', 'short_form', '2026-12-22', '2026-12-24', 'Instagram, TikTok', 'Shots: drone over canyon; Music: upbeat; Ref: https://example.com/ref') as id`, [cmKey])).rows[0].id;
+  assert.equal(await status(id), 'draft');
+  const req = (await anonCall(`select mcp_create_item($1, 'Request from GM', 'long_form', null, null, null, 'Please make this') as id`, [gmKey])).rows[0].id;
+  assert.equal(await status(req), 'requested');
+  await anonCall(`select mcp_update_item($1, $2, null, null, '2026-12-23', null, null, 'Shots: drone over canyon; cast: 2 kids')`, [cmKey, id]);
+  await anonCall(`select mcp_submit_version($1, $2, 'Sunrise in Zion', 'storage:items/x/cut.mp4', true, true, true, true, true)`, [cmKey, id]);
+  await anonCall(`select mcp_add_comment($1, $2, 'Hold the drone shot longer', 3.5)`, [gmKey, id]);
+  const got = (await anonCall('select mcp_get_item($1, $2) as j', [cmKey, id])).rows[0].j;
+  assert.equal(got.title, 'Reel 8: canyon sunrise');
+  assert.equal(got.kind, 'short_form');
+  assert.equal(got.due_on, '2026-12-23');
+  assert.match(got.details, /cast: 2 kids/);
+  assert.equal(got.status, 'in_review');
+  assert.equal(got.versions.length, 1);
+  assert.equal(got.versions[0].caption, 'Sunrise in Zion');
+  assert.equal(got.comments.length, 1);
+  assert.equal(Number(got.comments[0].at_seconds), 3.5);
+  assert.equal(got.comments[0].version, 1);
+});
+
+test('31. connector edits follow the same rules: posted items are locked, bad keys are refused', async () => {
+  const cmKey = (await as(U.cm, (c) => one(c, `select create_mcp_key('cm') as k`))).k;
+  const item = await newItem();
+  const v = await submit(item.id);
+  await review(v.id, 'approved');
+  await postIt(item.id);
+  await assert.rejects(anonCall(`select mcp_update_item($1, $2, 'new title', null, null, null, null, null)`, [cmKey, item.id]), /already posted/i);
+  await assert.rejects(anonCall(`select mcp_create_item($1, 'x', 'other', null, null, null, '')`, ['gl_' + '0'.repeat(48)]), /not a valid Greenlight key/i);
+  await assert.rejects(anonCall(`select mcp_add_comment($1, $2, '   ', null)`, [cmKey, item.id]), /comment|empty|check/i);
+});

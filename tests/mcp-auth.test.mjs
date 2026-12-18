@@ -23,6 +23,10 @@ test('a wrong, missing or unset password is refused', () => {
 test('changing tools are for the Content Manager only; anyone on staff can list', () => {
   assert.deepEqual(TOOL_ROLES, {
     list_items: ['content_manager', 'approver'],
+    get_item: ['content_manager', 'approver'],
+    create_item: ['content_manager', 'approver'],
+    update_item: ['content_manager', 'approver'],
+    add_comment: ['content_manager', 'approver'],
     submit_version: ['content_manager'],
     mark_ready: ['content_manager'],
     review_version: ['approver'],
@@ -35,6 +39,8 @@ test('changing tools are for the Content Manager only; anyone on staff can list'
   assert.equal(toolAllowed('mark_ready', 'approver'), false);
   assert.equal(toolAllowed('submit_version', null), false);
   assert.equal(toolAllowed('delete_everything', 'content_manager'), false);
+  assert.equal(toolAllowed('create_item', 'approver'), true);
+  assert.equal(toolAllowed('get_item', null), false);
 });
 
 test('the server password can also be the last part of the path (/api/mcp/<key>)', () => {

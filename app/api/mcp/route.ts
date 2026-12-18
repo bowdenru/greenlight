@@ -27,6 +27,65 @@ const checkProps = Object.fromEntries(
 
 const TOOLS = [
   {
+    name: 'get_item',
+    title: 'Read everything about one item',
+    description:
+      'Read one Greenlight item in full: name, status, type, due and post dates, platforms, the request details ' +
+      '(shot list, cast, music, caption ideas, reference links), every version with its caption, file and brand checks, ' +
+      'every review note, and every comment with the second it is pinned to.',
+    inputSchema: { type: 'object', properties: { item_id: { type: 'integer' } }, required: ['item_id'] },
+  },
+  {
+    name: 'create_item',
+    title: 'Add a new item (a reel, post or request)',
+    description:
+      'Create a Greenlight item. A Content Manager\'s item starts in Editing; an Approver\'s starts as a Request. ' +
+      'Put the full brief in details: idea, length, shot list, cast, music, caption, reference links. Returns the new item id.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        title: { type: 'string', description: 'Name, e.g. "Reel 8: canyon sunrise"' },
+        kind: { type: 'string', enum: ['short_form', 'long_form', 'photo', 'sign', 'other'] },
+        due_on: { type: 'string', description: 'Due date, YYYY-MM-DD (optional)' },
+        post_on: { type: 'string', description: 'Planned post date, YYYY-MM-DD (optional)' },
+        platforms: { type: 'string', description: 'e.g. "Instagram, TikTok" (optional)' },
+        details: { type: 'string', description: 'The full brief (optional)' },
+      },
+      required: ['title'],
+    },
+  },
+  {
+    name: 'update_item',
+    title: 'Edit an item\'s details',
+    description:
+      'Change an item\'s name, type, dates, platforms or details. Leave out anything that should stay the same. ' +
+      'Posted and archived items are locked. Status is not changed here: it moves by submitting and reviewing.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        item_id: { type: 'integer' }, title: { type: 'string' },
+        kind: { type: 'string', enum: ['short_form', 'long_form', 'photo', 'sign', 'other'] },
+        due_on: { type: 'string' }, post_on: { type: 'string' }, platforms: { type: 'string' }, details: { type: 'string' },
+      },
+      required: ['item_id'],
+    },
+  },
+  {
+    name: 'add_comment',
+    title: 'Comment on the latest version',
+    description:
+      'Leave a note on an item\'s latest version (or a given version), optionally pinned to a moment in the video in seconds.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        item_id: { type: 'integer' }, note: { type: 'string' },
+        at_seconds: { type: 'number', description: 'Where in the video, in seconds (optional)' },
+        version: { type: 'integer', description: 'Version number (optional; latest if left out)' },
+      },
+      required: ['item_id', 'note'],
+    },
+  },
+  {
     name: 'list_items',
     title: 'List posts and promos',
     description:
@@ -107,8 +166,11 @@ async function actingUser() {
   return cached;
 }
 
+const PERSONAL_ONLY = ['get_item', 'create_item', 'update_item', 'add_comment'];
+
 async function callTool(name: string, args: Record<string, unknown>) {
   if (!(name in TOOL_ROLES)) return text(`Unknown tool: ${name}`, true);
+  if (PERSONAL_ONLY.includes(name)) return text(`${name} needs a personal key. Make one on Greenlight's Claude page and use that connector link.`, true);
   let me;
   try { me = await actingUser(); } catch (e) { return text((e as Error).message, true); }
   if (!toolAllowed(name, me.role)) {
@@ -194,6 +256,37 @@ async function personalCall(key: string, name: string, args: Record<string, unkn
     const { error } = await sb.rpc('mcp_mark_ready', { p_key: key, p_item: Number(args.item_id) });
     if (error) return refused(error.message);
     return text(`Item ${args.item_id} is marked ready to post.`);
+  }
+  const d = (v: unknown) => (v ? String(v) : null);
+  if (name === 'get_item') {
+    const { data, error } = await sb.rpc('mcp_get_item', { p_key: key, p_item: Number(args.item_id) });
+    if (error) return refused(error.message);
+    return text(JSON.stringify(data, null, 2));
+  }
+  if (name === 'create_item') {
+    const { data, error } = await sb.rpc('mcp_create_item', {
+      p_key: key, p_title: String(args.title ?? ''), p_kind: d(args.kind), p_due: d(args.due_on), p_post: d(args.post_on),
+      p_platforms: d(args.platforms), p_details: d(args.details),
+    });
+    if (error) return refused(error.message);
+    return text(`Created item #${data} "${args.title}" as ${me.name}. It starts in ${me.role === 'approver' ? 'Request' : 'Editing'}.`);
+  }
+  if (name === 'update_item') {
+    const { data, error } = await sb.rpc('mcp_update_item', {
+      p_key: key, p_item: Number(args.item_id), p_title: d(args.title), p_kind: d(args.kind), p_due: d(args.due_on),
+      p_post: d(args.post_on), p_platforms: args.platforms === undefined ? null : String(args.platforms),
+      p_details: args.details === undefined ? null : String(args.details),
+    });
+    if (error) return refused(error.message);
+    return text(`Updated item #${args.item_id}. It is ${String(data).replace('_', ' ')}.`);
+  }
+  if (name === 'add_comment') {
+    const { error } = await sb.rpc('mcp_add_comment', {
+      p_key: key, p_item: Number(args.item_id), p_body: String(args.note ?? ''),
+      p_at: typeof args.at_seconds === 'number' ? args.at_seconds : null, p_version: typeof args.version === 'number' ? args.version : null,
+    });
+    if (error) return refused(error.message);
+    return text(`Comment added to item #${args.item_id}${typeof args.at_seconds === 'number' ? ` at ${args.at_seconds}s` : ''} as ${me.name}.`);
   }
   if (name === 'review_version') {
     const { data, error } = await sb.rpc('mcp_review', { p_key: key, p_item: Number(args.item_id), p_decision: String(args.decision), p_note: String(args.note ?? '') });
