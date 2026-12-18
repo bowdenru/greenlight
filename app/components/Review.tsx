@@ -1,5 +1,5 @@
 'use client';
-import { useMemo, useRef, useState, useTransition } from 'react';
+import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { addComment, resolveComment } from '../actions';
 
@@ -19,11 +19,20 @@ export function Review({ versionId, url, notes, canComment }: { versionId: numbe
   const [showDone, setShowDone] = useState(false);
   const [pending, start] = useTransition();
   const [broken, setBroken] = useState(false);
+  const img = useRef<HTMLImageElement>(null);
+  // Ticks show at once; the server catches up behind them.
+  const [flip, setFlip] = useState<Record<number, boolean>>({});
+  // A file can fail before the page is interactive; catch that too.
+  useEffect(() => {
+    if (img.current?.complete && img.current.naturalWidth === 0) setBroken(true);
+    if (vid.current?.error) setBroken(true);
+  }, [url]);
+  useEffect(() => setFlip({}), [notes]);
 
   const clean = (url ?? '').split('?')[0].toLowerCase();
   const isImage = /\.(png|jpe?g|webp|gif|avif|heic)$/.test(clean);
   const isVideo = !isImage && (/\.(mp4|mov|webm|m4v)$/.test(clean) || clean.includes('/storage/v1/object/sign/'));
-  const sorted = useMemo(() => [...notes].sort((a, b) => (a.at_seconds ?? 1e9) - (b.at_seconds ?? 1e9) || a.id - b.id), [notes]);
+  const sorted = useMemo(() => notes.map((n) => (n.id in flip ? { ...n, resolved: flip[n.id] } : n)).sort((a, b) => (a.at_seconds ?? 1e9) - (b.at_seconds ?? 1e9) || a.id - b.id), [notes, flip]);
   const open = sorted.filter((n) => !n.resolved);
   const shown = showDone ? sorted : open;
 
@@ -40,6 +49,7 @@ export function Review({ versionId, url, notes, canComment }: { versionId: numbe
     });
   }
   function toggle(n: Note) {
+    setFlip((f) => ({ ...f, [n.id]: !n.resolved }));
     start(async () => { await resolveComment(n.id, !n.resolved); router.refresh(); });
   }
 
@@ -50,7 +60,7 @@ export function Review({ versionId, url, notes, canComment }: { versionId: numbe
           <div className="media-fallback"><span>{broken ? 'This file couldn’t be shown here.' : 'Preview not available for this link.'}</span><a href={url} target="_blank" rel="noreferrer">Open the file</a></div>
         ) : isImage ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img className="media" src={url} alt="The photo submitted with this version" onError={() => setBroken(true)} />
+          <img ref={img} className="media" src={url} alt="The photo submitted with this version" onError={() => setBroken(true)} />
         ) : (
           <>
             <video ref={vid} className="media" src={url} controls playsInline preload="metadata"
@@ -85,9 +95,9 @@ export function Review({ versionId, url, notes, canComment }: { versionId: numbe
 
       <div className="notes-head">
         <strong>{open.length ? `${open.length} open ${open.length === 1 ? 'comment' : 'comments'}` : 'No open comments'}</strong>
-        {notes.length > open.length && (
+        {sorted.length > open.length && (
           <button type="button" className="link" onClick={() => setShowDone((x) => !x)}>
-            {showDone ? 'Hide resolved' : `Show ${notes.length - open.length} resolved`}
+            {showDone ? 'Hide resolved' : `Show ${sorted.length - open.length} resolved`}
           </button>
         )}
       </div>
