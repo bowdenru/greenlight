@@ -3,6 +3,10 @@
 /** Which roles may call each MCP tool. The database enforces the rule as well; this is the first gate. */
 export const TOOL_ROLES = {
   list_items: ['content_manager', 'approver'],
+  get_item: ['content_manager', 'approver'],
+  create_item: ['content_manager', 'approver'],
+  update_item: ['content_manager', 'approver'],
+  add_comment: ['content_manager', 'approver'],
   submit_version: ['content_manager'],
   mark_ready: ['content_manager'],
   review_version: ['approver'],

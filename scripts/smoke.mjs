@@ -47,7 +47,7 @@ const init = await rpc('/api/mcp', 'initialize', { protocolVersion: '2025-06-18'
 check('MCP answers initialize', init.result?.serverInfo?.name === 'greenlight');
 const list = await rpc('/api/mcp', 'tools/list', {});
 const names = (list.result?.tools ?? []).map((t) => t.name).sort().join(', ');
-check('MCP lists its 4 tools', names === 'list_items, mark_ready, review_version, submit_version', names);
+check('MCP lists its 8 tools', names === 'add_comment, create_item, get_item, list_items, mark_ready, review_version, submit_version, update_item', names);
 for (const [label, path, key] of [['no password', '/api/mcp', null], ['a wrong password in the path', '/api/mcp/not-the-key', null], ['a wrong Bearer password', '/api/mcp', 'not-the-key']]) {
   const r = await rpc(path, 'tools/call', { name: 'list_items', arguments: {} }, key);
   check(`MCP refuses ${label}`, r.result?.isError === true && /password/i.test(r.result?.content?.[0]?.text ?? ''));
