@@ -289,3 +289,6 @@ button.link { background: none; color: var(--sky); padding: 0; font-weight: 600;
 .edit-req summary { cursor: pointer; font-weight: 600; }
 .edit-req[open] summary { margin-bottom: 8px; }
 .badge { display: inline-block; min-width: 20px; padding: 1px 6px; margin-left: 6px; border-radius: 10px; background: var(--oxide); color: #fff; font-size: 12px; font-weight: 700; line-height: 18px; text-align: center; }
+/* Any shape of video (vertical, square, wide) fits the frame without cropping. */
+.review .media { object-fit: contain; aspect-ratio: auto; margin: 0 auto; }
+.review video.media { min-height: 220px; }
