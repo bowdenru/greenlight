@@ -3,7 +3,6 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { userClient, CHECKS } from './lib/supabase';
 import { friendly } from './lib/friendly.mjs';
-import { alert } from './lib/alerts';
 
 const back = (path: string, msg: string, kind: 'error' | 'ok' = 'error') =>
   redirect(`${path}?${kind}=${encodeURIComponent(kind === 'error' ? friendly(msg) : msg)}`);
@@ -42,8 +41,6 @@ export async function submitVersion(form: FormData) {
   for (const [k] of CHECKS) row[k] = form.get(k) === 'on';
   const { error } = await sb.from('versions').insert(row);
   if (error) back(`/items/${id}`, error.message);
-  const { data: it } = await sb.from('items').select('title').eq('id', id).single();
-  await alert('approver', `ready for review: ${it?.title ?? 'a post'}`, `"${it?.title}" was submitted and is waiting for your review.`, id);
   revalidatePath('/');
   back(`/items/${id}`, 'New version submitted for review.', 'ok');
 }
@@ -58,9 +55,6 @@ export async function reviewVersion(form: FormData) {
     note: String(form.get('note') ?? ''),
   });
   if (error) back(`/items/${id}`, error.message);
-  const { data: it } = await sb.from('items').select('title').eq('id', id).single();
-  await alert('content_manager', decision === 'approved' ? `approved: ${it?.title}` : `revision needed: ${it?.title}`,
-    decision === 'approved' ? `"${it?.title}" was approved. It's ready to upload and post.` : `"${it?.title}" needs changes: ${String(form.get('note') ?? '')}`, id);
   revalidatePath('/');
   back(`/items/${id}`, decision === 'approved' ? 'Approved.' : 'Sent back for changes.', 'ok');
 }
@@ -156,16 +150,12 @@ export async function moveCard(itemId: number, to: Lane, note?: string): Promise
     case 'revision': {
       if (!latest) return fail('Nothing has been submitted yet.');
       const { error } = await sb.from('reviews').insert({ version_id: latest.id, decision: 'changes_needed', note: note ?? '' });
-      if (error) return fail(error.message);
-      await alert('content_manager', `revision needed: ${item.title}`, `"${item.title}" needs changes: ${note ?? ''}`, itemId);
-      return done('Sent to Revision with your note.');
+      return error ? fail(error.message) : done('Sent to Revision with your note.');
     }
     case 'approved': {
       if (item.status !== 'in_review' || !latest) return fail('Only a submitted item can be approved.');
       const { error } = await sb.from('reviews').insert({ version_id: latest.id, decision: 'approved', note: note ?? '' });
-      if (error) return fail(error.message);
-      await alert('content_manager', `approved: ${item.title}`, `"${item.title}" was approved. It's ready to upload and post.`, itemId);
-      return done(`Approved v${latest.number}.`);
+      return error ? fail(error.message) : done(`Approved v${latest.number}.`);
     }
     case 'posted': {
       if (item.status === 'approved') { const e = await setStatus('ready'); if (e) return fail(e.message); }
@@ -195,9 +185,6 @@ export async function createRequest(form: FormData) {
     details: g('details'),
   });
   if (error) back('/', error.message);
-  const { data: me2 } = await sb.auth.getUser();
-  const { data: newest } = await sb.from('items').select('id, status').eq('created_by', me2.user?.id ?? '').order('id', { ascending: false }).limit(1).maybeSingle();
-  if (newest?.status === 'requested') await alert('content_manager', `new request: ${g('title')}`, `New request: "${g('title')}"${g('due_on') ? `, due ${g('due_on')}` : ''}.`, newest.id);
   revalidatePath('/');
   back('/', 'Request added.', 'ok');
 }

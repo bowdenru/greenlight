@@ -465,3 +465,37 @@ test('31. connector edits follow the same rules: posted items are locked, bad ke
   await assert.rejects(anonCall(`select mcp_create_item($1, 'x', 'other', null, null, null, '')`, ['gl_' + '0'.repeat(48)]), /not a valid Greenlight key/i);
   await assert.rejects(anonCall(`select mcp_add_comment($1, $2, '   ', null)`, [cmKey, item.id]), /comment|empty|check/i);
 });
+
+// ── Digest emails: changes are collected, then sent as one email every 30 minutes ──
+const pending = async () => (await admin.query(`select recipient, line from alert_queue where sent_at is null order by id`)).rows;
+
+test('32. board changes are collected for the right people, never for the person who made them', async () => {
+  await admin.query('delete from alert_queue');
+  const item = await newItem();                             // Content Manager starts a draft: nobody to tell
+  const v = await submit(item.id);                          // submitted: every Approver hears
+  let rows = await pending();
+  assert.deepEqual([...new Set(rows.map((r) => r.recipient))].sort(), ['agm@demo.test', 'cmApprover@demo.test', 'gm@demo.test']);
+  assert.match(rows[0].line, /submitted/i);
+  await admin.query('delete from alert_queue');
+  await review(v.id, 'changes_needed', U.gm);              // sent back: Content Managers hear, not the GM
+  rows = await pending();
+  assert.deepEqual(rows.map((r) => r.recipient), ['cm@demo.test']);
+  assert.match(rows[0].line, /revision/i);
+  await admin.query('delete from alert_queue');
+  await comment(U.gm, v.id, 'Swap the opening shot', 2);   // GM comments: Content Managers hear
+  rows = await pending();
+  assert.deepEqual(rows.map((r) => r.recipient), ['cm@demo.test']);
+  assert.match(rows[0].line, /comment/i);
+});
+
+test('33. the digest is handed out only with the secret, once, grouped per person', async () => {
+  await admin.query('delete from alert_queue');
+  await admin.query(`delete from digest_secret; insert into digest_secret (hash) values (encode(extensions.digest('s3cret', 'sha256'), 'hex'))`);
+  const item = await newItem();
+  await submit(item.id);
+  await assert.rejects(anonCall(`select * from take_digest('wrong')`), /not allowed/i);
+  const got = (await anonCall(`select * from take_digest('s3cret')`)).rows;
+  assert.equal(got.length, 3);                               // one row per Approver
+  assert.ok(got.every((r) => r.lines.length === 1 && /submitted/i.test(r.lines[0])));
+  assert.equal((await anonCall(`select * from take_digest('s3cret')`)).rows.length, 0);
+});

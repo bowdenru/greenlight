@@ -74,7 +74,7 @@ Each line is a check the tests run.
 28. Pulling a request into Editing assigns it to that person; the card shows who is on it.
 29. Request details (name, type, dates, details) can be edited until the item is posted.
 30. The board is the home page; the old queue is "My work".
-31. Email alerts (when RESEND_API_KEY is set): Approvers hear when something is submitted; Content Managers hear about new requests, revisions and approvals. A failed email never blocks the action.
+31. Email alerts come as one summary per person every 30 minutes, only when something changed: Approvers hear about submissions and comments; Content Managers hear about requests, revisions, approvals and comments. Nobody hears about their own changes; demo logins get nothing.
 33. The Claude connector (personal keys) can also read one item in full, create items, edit details and add comments, always as the key's owner and under the same rules.
 32. The brand checklist is written for video: real footage, no closed attractions, captions correct, brand look, offer/legal line.
 
