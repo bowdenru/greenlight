@@ -49,6 +49,11 @@ export function Board({ cards: initial, approver }: { cards: Card[]; approver: b
   const [, start] = useTransition();
 
   useEffect(() => setCards(initial), [initial]);
+  // Pick up other people's moves every minute while the board is open.
+  useEffect(() => {
+    const t = setInterval(() => { if (document.visibilityState === 'visible' && !drag && !ask) router.refresh(); }, 60000);
+    return () => clearInterval(t);
+  }, [router, drag, ask]);
   useEffect(() => { if (toast) { const t = setTimeout(() => setToast(null), 4500); return () => clearTimeout(t); } }, [toast]);
 
   function go(card: Card, to: Lane, n?: string) {
