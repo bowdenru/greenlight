@@ -16,7 +16,7 @@ export default async function Guide() {
         <li><b>Request</b><span>A post we want made</span></li>
         <li><b>Editing</b><span>Being filmed and cut</span></li>
         <li><b>Review</b><span>Emily or Scott watch it</span></li>
-        <li><b>Approved</b><span>Ready to go out</span></li>
+        <li><b>Approved</b><span>Schedule it or post it</span></li>
         <li><b>Posted</b><span>Live, then archived</span></li>
       </ol>
 
@@ -53,7 +53,7 @@ export default async function Guide() {
             <li>When it’s cut, upload the video (up to 50 MB) or paste a link, write the caption, and tick the five brand checks.</li>
             <li>Press <b>Send for review</b>. It waits for Emily or Scott.</li>
             <li>If it comes back, the change note is at the top. Fix it and send a new version.</li>
-            <li>Once approved, post it, then press <b>It’s posted</b>. That locks it.</li>
+            <li>Once approved, pick one: <b>Schedule</b> sends it to Metricool for Instagram, Facebook, TikTok and YouTube Shorts and it posts itself. Or <b>Post it yourself</b>: download the video, copy the caption, post it from Instagram or Edits with a trending sound, then press <b>It’s posted</b>.</li>
           </ol>
         </section>
       </div>
@@ -77,7 +77,8 @@ export default async function Guide() {
           <li><b>Nothing is lost:</b> every version, note and decision is kept in the card’s history. Posted cards are locked.</li>
           <li><b>Your AI:</b> under <Link href="/connect">Connect your AI</Link> you can link Claude, ChatGPT or another AI that supports connectors, then create requests, leave notes and read cards by chat. It can never do more than you can.</li>
           <li><b>Password:</b> click your name in the top bar to change it.</li>
-          <li><b>Coming soon:</b> scheduling approved posts straight to Metricool from the card.</li>
+          <li><b>Scheduled posts:</b> Greenlight marks them Posted by itself once Metricool publishes them. To change one, press <b>Unschedule</b> first.</li>
+          <li><b>Music:</b> Metricool can only add songs Instagram allows for scheduling, and always from the start of the song. For a specific trending sound, use <b>Post it yourself</b>.</li>
         </ul>
       </section>
     </div>

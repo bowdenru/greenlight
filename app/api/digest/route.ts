@@ -10,6 +10,17 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 export async function POST(req: Request) {
   const sb = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY)!,
     { auth: { persistSession: false, autoRefreshToken: false } });
+  // First: any Metricool posts whose time has come and that went live → mark them Posted.
+  let published = 0;
+  const { metricoolReady, postState } = await import('../../lib/metricool');
+  if (metricoolReady()) {
+    const { data: due } = await sb.rpc('due_scheduled');
+    for (const d of (due ?? []) as { id: number; metricool_id: string }[]) {
+      try {
+        if ((await postState(d.metricool_id)) === 'published' && !(await sb.rpc('mark_published', { p_item: d.id })).error) published++;
+      } catch { /* try again next run */ }
+    }
+  }
   const { data, error } = await sb.rpc('take_digest');
   if (error) return NextResponse.json({ ok: false, error: 'failed' }, { status: 500 });
   const batches = (data ?? []) as { recipient: string; lines: string[]; first_at: string }[];
@@ -33,5 +44,5 @@ export async function POST(req: Request) {
     });
     if (r.ok) sent++;
   }
-  return NextResponse.json({ ok: true, people: batches.length, sent });
+  return NextResponse.json({ ok: true, people: batches.length, sent, published });
 }

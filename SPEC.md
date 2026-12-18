@@ -81,6 +81,7 @@ Each line is a check the tests run.
 35. Ideas come before Request: anyone signed in can paste ideas from any AI (each list line becomes a card) and turn one into a Request or dismiss it. A promoted idea always enters as a Request, never further along; ideas are never edited or deleted.
 37. Simple mode: every item page shows a 5-step progress strip, one "next step" box saying whose turn it is, and only the one action that fits the viewer's role; details, earlier versions and history are folded away. Board cards say whose turn it is. Everything works on a phone: one column at a time with tabs, big buttons, and a short top bar (Board, My work, More).
 38. The top bar lists every page in one row, most-used first (Board, My work, Calendar, How it works, Promotions, Team, Connect your AI), then your name and Sign out; on a phone the row scrolls sideways. A "How it works" guide explains the steps, the one rule, each role's job and the brand checks.
+39. An approved post goes out one of two ways: Schedule (sent to Metricool for Instagram, Facebook, TikTok and YouTube Shorts; the card moves to a Scheduled column and is marked Posted automatically once Metricool publishes it) or Post it yourself (download, copy caption, post from Instagram/Edits, then It's posted). Scheduling requires the same approval as ready; a scheduled post takes no new versions or reviews until it is unscheduled.
 36. The footer no longer says "Demo data only" (live since 12/18/2026).
 
 ## 6. Won't do, and open questions

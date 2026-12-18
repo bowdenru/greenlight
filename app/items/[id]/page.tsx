@@ -2,7 +2,9 @@ import { Flash } from '../../components/Flash';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { me, CHECKS, KIND_LABEL } from '../../lib/supabase';
-import { submitVersion, reviewVersion, updateItem, stepAction } from '../../actions';
+import { submitVersion, reviewVersion, updateItem, stepAction, scheduleInMetricool, unscheduleFromMetricool } from '../../actions';
+import { CopyButton } from '../../components/CopyButton';
+import { NETWORKS, metricoolReady } from '../../lib/metricool';
 import { nextStep, STAGES, stageOf } from '../../lib/nextstep.mjs';
 import { SubmitButton } from '../../components/SubmitButton';
 import { Review } from '../../components/Review';
@@ -55,6 +57,14 @@ export default async function Item({ params, searchParams }: {
   const failed = latest ? CHECKS.filter(([k]) => !latest[k]) : [];
 
   const step = nextStep(item.status, profile?.role);
+  let downloadUrl: string | null = latest?.media_url ?? null;
+  if (latest?.media_url?.startsWith('storage:')) {
+    const { data } = await sb.storage.from('media').createSignedUrl(latest.media_url.slice(8), 60 * 60 * 4, { download: true });
+    downloadUrl = data?.signedUrl ?? null;
+  }
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Denver' });
+  const wantNets = (item.platforms ?? '').toLowerCase();
+  const mcReady = metricoolReady();
   const stage = stageOf(item.status);
   const sentBack = item.status === 'changes_needed' && latest ? reviews.find((r) => r.version_id === latest.id && r.decision === 'changes_needed') : null;
   const turnText = step.turn === 'editor' ? (item.assignee ? `Waiting on ${name(item.assignee).split(' (')[0]}` : 'Waiting on an editor')
@@ -121,10 +131,50 @@ export default async function Item({ params, searchParams }: {
             </div>
           </form>
         )}
-        {step.action === 'post' && (
-          <form action={stepAction}><input type="hidden" name="item_id" value={item.id} /><input type="hidden" name="to" value="posted" />
-            <p className="muted" style={{ marginTop: 0 }}>Press this once it’s live. It locks the post.</p>
-            <SubmitButton className="wide big" pendingText="Saving…">It’s posted</SubmitButton></form>
+        {step.action === 'publish' && (
+          <div className="publish">
+            <form action={scheduleInMetricool} className="pub-card">
+              <h3>Schedule with Metricool</h3>
+              <p className="muted">Goes out on its own at the time you pick. Best for most posts.</p>
+              <input type="hidden" name="item_id" value={item.id} />
+              <div className="two-col">
+                <div><label htmlFor="date">Day</label><input id="date" name="date" type="date" min={today} defaultValue={item.post_on ?? ''} required /></div>
+                <div><label htmlFor="time">Time</label><input id="time" name="time" type="time" defaultValue="17:00" required /></div>
+              </div>
+              <fieldset className="nets"><legend>Post to</legend>
+                {NETWORKS.map(([k, label]) => (
+                  <label key={k} className="check"><input type="checkbox" name="network" value={k}
+                    defaultChecked={!wantNets || wantNets.includes(k === 'youtube' ? 'youtube' : k)} /> {label}</label>
+                ))}
+              </fieldset>
+              {!mcReady && <p className="error" style={{ margin: '8px 0' }}>Metricool isn’t connected yet, so this button won’t work until the token is added.</p>}
+              <SubmitButton className="wide big" pendingText="Sending to Metricool…">Schedule</SubmitButton>
+            </form>
+            <div className="pub-card">
+              <h3>Post it yourself</h3>
+              <p className="muted">For trending sounds or Edits effects. Post from the Instagram or Edits app, then come back and tap the last button.</p>
+              <ol className="self-steps">
+                <li>{downloadUrl ? <a className="button secondary wide" href={downloadUrl} target="_blank" rel="noreferrer" download>Download the video</a> : <span className="muted">No video attached.</span>}</li>
+                <li><CopyButton text={latest?.caption ?? ''} /></li>
+                <li>Post it in Instagram or Edits with your sound.</li>
+                <li><form action={stepAction}><input type="hidden" name="item_id" value={item.id} /><input type="hidden" name="to" value="posted" />
+                  <SubmitButton className="wide" pendingText="Saving…">It’s posted</SubmitButton></form></li>
+              </ol>
+            </div>
+          </div>
+        )}
+        {step.action === 'scheduled' && (
+          <div>
+            <p style={{ marginTop: 0 }}><b>{item.scheduled_for ? new Date(item.scheduled_for).toLocaleString('en-US', { timeZone: 'America/Denver', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''}</b>
+              {item.networks && <> on {item.networks.split(',').map((n: string) => NETWORKS.find(([k]) => k === n)?.[1] ?? n).join(', ')}</>}.</p>
+            <p className="muted">Greenlight marks it Posted by itself once it goes live. Need a change? Unschedule it first.</p>
+            <div className="two-buttons">
+              <form action={unscheduleFromMetricool}><input type="hidden" name="item_id" value={item.id} />
+                <SubmitButton className="secondary wide" pendingText="Unscheduling…">Unschedule</SubmitButton></form>
+              <form action={stepAction}><input type="hidden" name="item_id" value={item.id} /><input type="hidden" name="to" value="posted" />
+                <SubmitButton className="secondary wide" pendingText="Saving…">It already went out</SubmitButton></form>
+            </div>
+          </div>
         )}
         {step.action === 'archive' && (
           <form action={stepAction}><input type="hidden" name="item_id" value={item.id} /><input type="hidden" name="to" value="archived" />

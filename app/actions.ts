@@ -131,7 +131,7 @@ export async function changePassword(form: FormData) {
 }
 
 // ── Board: each drag maps to the same database actions as the buttons, so the rule still applies ──
-export type Lane = 'request' | 'editing' | 'submitted' | 'revision' | 'approved' | 'posted' | 'archived';
+export type Lane = 'request' | 'editing' | 'submitted' | 'revision' | 'approved' | 'scheduled' | 'posted' | 'archived';
 export async function moveCard(itemId: number, to: Lane, note?: string): Promise<{ ok: true; msg: string } | { ok: false; error: string }> {
   const sb = await userClient();
   const fail = (m: string) => ({ ok: false as const, error: friendly(m) });
@@ -168,6 +168,8 @@ export async function moveCard(itemId: number, to: Lane, note?: string): Promise
     }
     case 'submitted':
       return fail('To submit, open the item and upload a new version.');
+    case 'scheduled':
+      return fail('Open the card and press Schedule to pick a day and time.');
     default:
       return fail('Requests are created with the New request button.');
   }
@@ -265,4 +267,58 @@ export async function stepAction(form: FormData) {
   const r = await moveCard(id, to);
   if (r.ok) back(`/items/${id}`, r.msg, 'ok');
   else back(`/items/${id}`, (r as { error: string }).error);
+}
+
+// ── Publishing: Metricool, or post it yourself ──
+export async function scheduleInMetricool(form: FormData) {
+  const { schedulePost } = await import('./lib/metricool');
+  const id = Number(form.get('item_id'));
+  const date = String(form.get('date') ?? ''), time = String(form.get('time') ?? '');
+  const networks = form.getAll('network').map(String);
+  if (!date || !time) back(`/items/${id}`, 'Pick a date and time.');
+  if (!networks.length) back(`/items/${id}`, 'Pick at least one place to post.');
+  const sb = await userClient();
+  const { data: item } = await sb.from('items').select('id, title, status').eq('id', id).single();
+  if (!item || !['approved', 'ready'].includes(item.status)) back(`/items/${id}`, 'Only an approved post can be scheduled.');
+  const { data: v } = await sb.from('versions').select('caption, media_url').eq('item_id', id).order('number', { ascending: false }).limit(1).single();
+  if (!v?.media_url) back(`/items/${id}`, 'This post has no video to send.');
+  let videoUrl = v!.media_url as string;
+  if (videoUrl.startsWith('storage:')) {
+    const { data } = await sb.storage.from('media').createSignedUrl(videoUrl.slice(8), 60 * 60 * 24 * 7);
+    if (!data?.signedUrl) back(`/items/${id}`, 'Couldn’t prepare the video for Metricool.');
+    videoUrl = data!.signedUrl;
+  }
+  const at = parkTime(date, time);
+  if (at.getTime() < Date.now() + 5 * 60 * 1000) back(`/items/${id}`, 'Pick a time at least 5 minutes from now.');
+  let mcId = '';
+  try {
+    mcId = await schedulePost({ title: item!.title, caption: v!.caption, videoUrl, dateTime: `${date}T${time}:00`, networks });
+  } catch (e) { back(`/items/${id}`, (e as Error).message); }
+  const { error } = await sb.rpc('schedule_item', { p_item: id, p_at: at.toISOString(), p_networks: networks.join(','), p_metricool_id: mcId });
+  if (error) back(`/items/${id}`, friendly(error.message));
+  revalidatePath('/');
+  back(`/items/${id}`, 'Scheduled in Metricool.', 'ok');
+}
+
+export async function unscheduleFromMetricool(form: FormData) {
+  const { unschedulePost } = await import('./lib/metricool');
+  const id = Number(form.get('item_id'));
+  const sb = await userClient();
+  const { data: item } = await sb.from('items').select('metricool_id').eq('id', id).single();
+  if (item?.metricool_id) {
+    try { await unschedulePost(item.metricool_id); } catch (e) { back(`/items/${id}`, (e as Error).message); }
+  }
+  const { error } = await sb.rpc('unschedule_item', { p_item: id });
+  if (error) back(`/items/${id}`, friendly(error.message));
+  revalidatePath('/');
+  back(`/items/${id}`, 'Unscheduled. It’s back in Approved.', 'ok');
+}
+
+// "2026-12-20" + "17:00" in park time (America/Denver, daylight saving included) → the exact moment.
+function parkTime(date: string, time: string) {
+  const guess = new Date(`${date}T${time}:00Z`);
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Denver', hourCycle: 'h23',
+    year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(guess).map((x) => [x.type, x.value]));
+  const shown = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute);
+  return new Date(guess.getTime() + (guess.getTime() - shown));
 }

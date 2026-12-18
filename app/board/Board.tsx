@@ -6,7 +6,7 @@ import { moveCard, promoteIdea, dismissIdea, type Lane } from '../actions';
 import { nextStep } from '../lib/nextstep.mjs';
 
 export type Idea = { id: number; body: string; source: string; title: string; blurb: string; who: string | null };
-export type Card = { id: number; title: string; platforms: string; post_on: string | null; due_on: string | null; kind: string; status: string; version: number; note: string | null; who: string | null };
+export type Card = { scheduled_for?: string | null; id: number; title: string; platforms: string; post_on: string | null; due_on: string | null; kind: string; status: string; version: number; note: string | null; who: string | null };
 
 // Emily's columns. Names live here so they're easy to rename.
 const LANES: { key: Lane; title: string; hint: string; holds: string[] }[] = [
@@ -14,7 +14,8 @@ const LANES: { key: Lane; title: string; hint: string; holds: string[] }[] = [
   { key: 'editing', title: 'Editing', hint: 'Being made', holds: ['draft'] },
   { key: 'submitted', title: 'Submitted', hint: 'Waiting for review', holds: ['in_review'] },
   { key: 'revision', title: 'Revision', hint: 'Needs changes', holds: ['changes_needed'] },
-  { key: 'approved', title: 'Approved', hint: 'Upload and post', holds: ['approved', 'ready'] },
+  { key: 'approved', title: 'Approved', hint: 'Schedule or post it', holds: ['approved', 'ready'] },
+  { key: 'scheduled', title: 'Scheduled', hint: 'Going out on its own', holds: ['scheduled'] },
   { key: 'posted', title: 'Posted', hint: 'Live', holds: ['posted'] },
   { key: 'archived', title: 'Archived', hint: 'Done', holds: ['archived'] },
 ];
@@ -32,7 +33,8 @@ function blocked(c: Card, to: Lane, approver: boolean): string | null {
     case 'submitted': return 'Open the item and upload a new version to submit it.';
     case 'revision': return !approver ? 'Only an Approver can send something to Revision.' : ['submitted', 'approved'].includes(from) ? null : 'Only submitted or approved items can go to Revision.';
     case 'approved': return !approver ? 'Only an Approver can approve.' : from === 'submitted' ? null : 'Only submitted items can be approved.';
-    case 'posted': return from === 'approved' ? null : 'Only approved items can be marked posted.';
+    case 'scheduled': return from === 'approved' ? 'Open the card and press Schedule to pick a day and time.' : 'Only approved items can be scheduled.';
+    case 'posted': return ['approved', 'scheduled'].includes(from) ? null : 'Only approved or scheduled items can be marked posted.';
     case 'archived': return from === 'posted' ? null : 'Only posted items can be archived.';
   }
 }
@@ -46,7 +48,8 @@ export function Board({ cards: initial, approver, ideas = [] }: { cards: Card[];
     const s = nextStep(c.status, role);
     if (s.turn === 'editor') return { text: c.who ? `${c.who}’s turn` : 'Editor’s turn', mine: !approver };
     if (s.turn === 'approver') return { text: 'Needs review', mine: approver };
-    if (s.turn === 'anyone') return { text: 'Ready to post', mine: true };
+    if (s.turn === 'anyone') return { text: 'Ready to schedule', mine: true };
+    if (c.status === 'scheduled' && c.scheduled_for) return { text: `Goes out ${new Date(c.scheduled_for).toLocaleString('en-US', { timeZone: 'America/Denver', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`, mine: false };
     return null;
   };
   // On a phone, one column at a time with tabs; on a computer, all columns.

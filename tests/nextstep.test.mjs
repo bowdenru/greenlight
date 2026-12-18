@@ -11,11 +11,12 @@ test('every status says what happens next and whose turn it is', () => {
   assert.equal(nextStep('in_review', 'approver').action, 'decide');
   assert.equal(nextStep('in_review', 'content_manager').turn, 'approver');
   assert.equal(nextStep('changes_needed', 'content_manager').action, 'upload');
-  assert.equal(nextStep('approved', 'approver').action, 'post');           // either role can post once approved
-  assert.equal(nextStep('ready', 'content_manager').action, 'post');
+  assert.equal(nextStep('approved', 'approver').action, 'publish');        // either role can schedule or post once approved
+  assert.equal(nextStep('ready', 'content_manager').action, 'publish');
+  assert.equal(nextStep('scheduled', 'content_manager').action, 'scheduled');
   assert.equal(nextStep('posted', 'approver').action, 'archive');
   assert.equal(nextStep('archived', 'approver').action, null);
-  for (const s of ['requested', 'draft', 'in_review', 'changes_needed', 'approved', 'ready', 'posted', 'archived'])
+  for (const s of ['requested', 'draft', 'in_review', 'changes_needed', 'approved', 'ready', 'scheduled', 'posted', 'archived'])
     assert.ok(nextStep(s, 'approver').title.length > 3);
 });
 
@@ -24,6 +25,7 @@ test('the progress strip has 5 plain steps and every status maps onto one', () =
   assert.equal(stageOf('changes_needed'), 1);
   assert.equal(stageOf('ready'), 3);
   assert.equal(stageOf('archived'), 4);
+  assert.equal(stageOf('scheduled'), 3);
 });
 
 test('idea cards show a clean one-liner without repeating the title or markdown', () => {
