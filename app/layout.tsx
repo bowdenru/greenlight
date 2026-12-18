@@ -21,7 +21,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body>
         <header className="top">
           <div className="top-inner">
-            <Link href="/" className="brand" aria-label="Greenlight, back to the queue">
+            <Link href="/" className="brand" aria-label="Greenlight, back to the board">
               <span className="lamp" aria-hidden="true" />
               <span>
                 <span className="wordmark">Greenlight</span>

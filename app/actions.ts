@@ -26,7 +26,7 @@ export async function createItem(form: FormData) {
     post_on: String(form.get('post_on') ?? '') || null,
     promotion_id: promo ? Number(promo) : null,
   }).select('id').single();
-  if (error) back('/', error.message);
+  if (error) back('/queue', error.message);
   redirect(`/items/${data!.id}`);
 }
 
@@ -138,7 +138,7 @@ export async function moveCard(itemId: number, to: Lane, note?: string): Promise
   const { data: item } = await sb.from('items').select('id, title, status').eq('id', itemId).single();
   if (!item) return fail('That item was not found.');
   const { data: latest } = await sb.from('versions').select('id, number').eq('item_id', itemId).order('number', { ascending: false }).limit(1).maybeSingle();
-  const done = (msg: string) => { revalidatePath('/board'); revalidatePath('/'); return { ok: true as const, msg }; };
+  const done = (msg: string) => { revalidatePath('/board'); revalidatePath('/'); revalidatePath('/queue'); return { ok: true as const, msg }; };
   const setStatus = async (st: string) => (await sb.from('items').update({ status: st }).eq('id', itemId)).error;
 
   switch (to) {
@@ -184,9 +184,9 @@ export async function createRequest(form: FormData) {
     platforms: g('platforms'),
     details: g('details'),
   });
-  if (error) back('/board', error.message);
-  revalidatePath('/board');
-  back('/board', 'Request added.', 'ok');
+  if (error) back('/', error.message);
+  revalidatePath('/');
+  back('/', 'Request added.', 'ok');
 }
 
 export async function markPosted(form: FormData) {
@@ -211,4 +211,17 @@ export async function resolveComment(id: number, resolved: boolean) {
   const sb = await userClient();
   await sb.rpc('resolve_comment', { p_id: id, p_resolved: resolved });
   revalidatePath('/items/[id]', 'page');
+}
+
+export async function updateItem(form: FormData) {
+  const id = Number(form.get('item_id'));
+  const g = (k: string) => String(form.get(k) ?? '').trim();
+  const sb = await userClient();
+  const { error } = await sb.from('items').update({
+    title: g('title'), kind: g('kind') || 'other', due_on: g('due_on') || null, post_on: g('post_on') || null,
+    platforms: g('platforms'), details: g('details'),
+  }).eq('id', id);
+  if (error) back(`/items/${id}`, error.message);
+  revalidatePath('/');
+  back(`/items/${id}`, 'Request updated.', 'ok');
 }

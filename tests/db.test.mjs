@@ -401,3 +401,23 @@ test('26. only staff can upload or view files in the media bucket', async () => 
   await as(null, async (c) => assert.equal((await c.query(`select * from storage.objects where bucket_id = 'media'`)).rows.length, 0));
   await as(U.gm, async (c) => assert.equal((await c.query(`select * from storage.objects where bucket_id = 'media'`)).rows.length, 1));
 });
+
+// ── Requests: editing details and who's on it ───────────────────────────────
+test('27. pulling a request into Editing assigns it to that person; a new draft is assigned to its maker', async () => {
+  const req = await as(U.gm, (c) => one(c, `insert into items (title, kind) values ('Sign for the pool', 'sign') returning *`));
+  assert.equal(req.assignee, null);
+  assert.equal((await setStatus(req.id, 'draft', U.cm)).assignee, U.cm);
+  const own = await newItem();
+  assert.equal(own.assignee, U.cm);
+});
+
+test('28. request details can be edited until it is posted', async () => {
+  const req = await as(U.gm, (c) => one(c, `insert into items (title, kind, details) values ('Splash pad reel', 'short_form', 'Families') returning *`));
+  const ed = await as(U.gm, (c) => one(c, `update items set due_on = '2027-04-01', details = 'Families, slow motion', title = 'Splash pad reel v2' where id = $1 returning *`, [req.id]));
+  assert.equal(ed.details, 'Families, slow motion');
+  await setStatus(req.id, 'draft');
+  const v = await submit(req.id);
+  await review(v.id, 'approved');
+  await postIt(req.id);
+  await assert.rejects(as(U.gm, (c) => c.query(`update items set details = 'late change' where id = $1`, [req.id])), /already posted/i);
+});
