@@ -197,3 +197,18 @@ export async function markPosted(form: FormData) {
   revalidatePath('/'); revalidatePath('/board');
   back(`/items/${id}`, 'Marked as posted.', 'ok');
 }
+
+// ── Phase 2: comments pinned to a moment in a version ──
+export async function addComment(versionId: number, at: number | null, body: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const sb = await userClient();
+  const { error } = await sb.from('comments').insert({ version_id: versionId, at_seconds: at, body });
+  if (error) return { ok: false, error: friendly(error.message) };
+  revalidatePath('/items/[id]', 'page');
+  return { ok: true };
+}
+
+export async function resolveComment(id: number, resolved: boolean) {
+  const sb = await userClient();
+  await sb.rpc('resolve_comment', { p_id: id, p_resolved: resolved });
+  revalidatePath('/items/[id]', 'page');
+}

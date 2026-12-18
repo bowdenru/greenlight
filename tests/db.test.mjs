@@ -361,3 +361,43 @@ test('23. an approver files a request; the editor pulls it into editing', async 
   await submit(req.id);
   assert.equal(await status(req.id), 'in_review');
 });
+
+// ── Phase 2: video review comments and uploads ──────────────────────────────
+const comment = (user, versionId, body, at = null) =>
+  as(user, (c) => one(c, 'insert into comments (version_id, at_seconds, body) values ($1, $2, $3) returning *', [versionId, at, body]));
+
+test('24. staff leave comments pinned to a moment; signed-out and no-role users cannot', async () => {
+  const item = await newItem();
+  const v = await submit(item.id);
+  const c1 = await comment(U.gm, v.id, 'Swap this shot for a real photo', 12.5);
+  assert.equal(c1.author, U.gm);
+  assert.equal(Number(c1.at_seconds), 12.5);
+  await comment(U.cm, v.id, 'On it');
+  await assert.rejects(comment(null, v.id, 'hi', 1), /permission denied|row-level security/i);
+  const seen = await as(null, (c) => c.query('select * from comments')).then((r) => r.rows.length, () => 0);
+  assert.equal(seen, 0, 'signed-out visitors see no comments');
+  await assert.rejects(comment(U.gm, v.id, '   ', 3), /comment|empty|check/i);
+  await assert.rejects(comment(U.gm, v.id, 'before the start', -1), /check|time/i);
+});
+
+test('25. comments cannot be edited or deleted; they can only be marked resolved', async () => {
+  const item = await newItem();
+  const v = await submit(item.id);
+  const c1 = await comment(U.gm, v.id, 'Music is too loud at the end', 40);
+  await assert.rejects(as(U.gm, (c) => c.query(`update comments set body = 'changed' where id = $1`, [c1.id])), /permission denied|cannot be changed/i);
+  await assert.rejects(as(U.gm, (c) => c.query('delete from comments where id = $1', [c1.id])), /permission denied|cannot be changed/i);
+  await as(U.cm, (c) => c.query('select resolve_comment($1, true)', [c1.id]));
+  const r = await one(admin, 'select resolved_by, resolved_at from comments where id = $1', [c1.id]);
+  assert.equal(r.resolved_by, U.cm);
+  assert.ok(r.resolved_at);
+  await as(U.gm, (c) => c.query('select resolve_comment($1, false)', [c1.id]));
+  assert.equal((await one(admin, 'select resolved_at from comments where id = $1', [c1.id])).resolved_at, null);
+});
+
+test('26. only staff can upload or view files in the media bucket', async () => {
+  await admin.query('delete from storage.objects');
+  await as(U.cm, (c) => c.query(`insert into storage.objects (bucket_id, name) values ('media', 'items/1/cut-v1.mp4')`));
+  await assert.rejects(as(null, (c) => c.query(`insert into storage.objects (bucket_id, name) values ('media', 'x.mp4')`)), /row-level security|permission denied/i);
+  await as(null, async (c) => assert.equal((await c.query(`select * from storage.objects where bucket_id = 'media'`)).rows.length, 0));
+  await as(U.gm, async (c) => assert.equal((await c.query(`select * from storage.objects where bucket_id = 'media'`)).rows.length, 1));
+});
