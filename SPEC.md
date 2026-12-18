@@ -78,6 +78,8 @@ Each line is a check the tests run.
 32. The brand checklist is written for video: real footage, no closed attractions, captions correct, brand look, offer/legal line.
 33. The Claude connector (personal keys) can also read one item in full, create items, edit details and add comments, always as the key's owner and under the same rules.
 34. Sample and test cards can be hidden (never deleted) by the database owner; hidden cards are left off the board, calendar, My work, Claude and the summary emails. The app and Claude cannot hide or unhide anything.
+35. Ideas come before Request: anyone signed in can paste ideas from any AI (each list line becomes a card) and turn one into a Request or dismiss it. A promoted idea always enters as a Request, never further along; ideas are never edited or deleted.
+36. The footer no longer says "Demo data only" (live since 12/18/2026).
 
 ## 6. Won't do, and open questions
 

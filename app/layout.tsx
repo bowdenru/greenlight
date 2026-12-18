@@ -53,7 +53,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </div>
           ) : children}
         </main>
-        <footer>Nothing posts until it has the green light. Demo data only.</footer>
+        <footer>Nothing posts until it has the green light.</footer>
       </body>
     </html>
   );

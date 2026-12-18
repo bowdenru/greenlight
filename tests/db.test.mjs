@@ -513,3 +513,27 @@ test('34. hidden sample cards vanish from the board, Claude and emails, and only
   await submit(old.id);                                       // activity on a hidden card emails nobody
   assert.equal((await pending()).length, 0);
 });
+
+test('35. anyone signed in can add ideas and turn one into a Request (never further); strangers and anon cannot', async () => {
+  await ensureStranger();
+  const idea = await as(U.cm, (c) => one(c, `insert into ideas (body, source) values ('Sunrise canyon drone reel: 20s, golden light', 'ChatGPT') returning *`));
+  assert.equal(idea.created_by, U.cm);
+  await assert.rejects(as(STRANGER, (c) => c.query(`insert into ideas (body) values ('x idea')`)));
+  await assert.rejects(anonCall(`insert into ideas (body) values ('x idea')`));
+  // A Content Manager promotes it: it lands in Request (not Editing), linked back to the idea
+  const itemId = (await as(U.cm, (c) => one(c, `select promote_idea($1, 'Sunrise canyon reel') as id`, [idea.id]))).id;
+  const item = await one(admin, 'select status, title, details from items where id = $1', [itemId]);
+  assert.equal(item.status, 'requested');
+  assert.match(item.details, /golden light/);
+  assert.equal((await one(admin, 'select item_id from ideas where id = $1', [idea.id])).item_id, itemId);
+  await assert.rejects(as(U.gm, (c) => c.query(`select promote_idea($1, 'again')`, [idea.id])), /already/i);
+  // Dismiss works once; ideas cannot be edited or deleted directly
+  const other = await as(U.gm, (c) => one(c, `insert into ideas (body) values ('Hot cocoa bar story') returning *`));
+  await as(U.cm, (c) => c.query(`select dismiss_idea($1)`, [other.id]));
+  assert.ok((await one(admin, 'select dismissed_at from ideas where id = $1', [other.id])).dismissed_at);
+  await assert.rejects(as(U.gm, (c) => c.query(`select promote_idea($1, 'x')`, [other.id])), /dismissed/i);
+  await assert.rejects(as(U.cm, (c) => c.query(`update ideas set body = 'changed' where id = $1`, [idea.id])));
+  await assert.rejects(as(U.cm, (c) => c.query(`delete from ideas where id = $1`, [idea.id])));
+  // A Content Manager's normal new item still starts in Editing
+  assert.equal((await newItem()).status, 'draft');
+});
