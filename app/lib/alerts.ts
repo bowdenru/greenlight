@@ -16,7 +16,7 @@ export async function alert(role: 'approver' | 'content_manager', subject: strin
       method: 'POST',
       headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        from: process.env.ALERT_FROM ?? 'Greenlight <onboarding@resend.dev>',
+        from: process.env.ALERT_FROM ?? 'Greenlight <greenlight@alerts.apexvisualsutah.com>',
         to,
         subject: `Greenlight: ${subject}`,
         text: `${line}\n\nOpen it: ${link}\n\nNothing posts until it has the green light.`,
