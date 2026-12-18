@@ -25,3 +25,12 @@ export function ideaTitle(idea) {
   t = t.split(/\s[–—-]\s|:\s/)[0].trim();
   return t.length > 80 ? t.slice(0, 77).trimEnd() + '…' : t;
 }
+
+// The part of an idea after its title, cleaned of markdown, for a one-line preview.
+export function ideaBlurb(idea) {
+  const clean = String(idea).replace(/\*\*|__|^#+\s*/gm, '').trim();
+  const first = clean.split('\n')[0];
+  const m = first.match(/^(.*?)(\s[–—-]\s|:\s)(.*)$/);
+  const rest = [m ? m[3] : '', ...clean.split('\n').slice(1)].join(' ').replace(/\s+/g, ' ').trim();
+  return rest.length > 140 ? rest.slice(0, 137).trimEnd() + '…' : rest;
+}

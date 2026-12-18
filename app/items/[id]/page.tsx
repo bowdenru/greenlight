@@ -2,9 +2,9 @@ import { Flash } from '../../components/Flash';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { me, CHECKS, KIND_LABEL } from '../../lib/supabase';
-import { submitVersion, reviewVersion, markReady, markPosted, updateItem } from '../../actions';
+import { submitVersion, reviewVersion, updateItem, stepAction } from '../../actions';
+import { nextStep, STAGES, stageOf } from '../../lib/nextstep.mjs';
 import { SubmitButton } from '../../components/SubmitButton';
-import { StatusSign } from '../../components/StatusSign';
 import { Review } from '../../components/Review';
 import { MediaField } from '../../components/MediaField';
 import { wordDiff, versionChanges } from '../../lib/compare.mjs';
@@ -51,26 +51,110 @@ export default async function Item({ params, searchParams }: {
   const { data: activity } = await sb.from('audit_log').select('id, actor, action, detail, at').eq('item_id', id).order('id', { ascending: false }).limit(30);
   const name = (uid: string | null) => (uid ? people?.find((p) => p.id === uid)?.name ?? 'Someone' : 'Greenlight');
   const latest = versions[0] ?? null;
-  const isCM = profile?.role === 'content_manager';
-  const isApprover = profile?.role === 'approver';
   const promo = item.promotions as unknown as { name: string; promo_code: string } | null;
   const failed = latest ? CHECKS.filter(([k]) => !latest[k]) : [];
 
+  const step = nextStep(item.status, profile?.role);
+  const stage = stageOf(item.status);
+  const sentBack = item.status === 'changes_needed' && latest ? reviews.find((r) => r.version_id === latest.id && r.decision === 'changes_needed') : null;
+  const turnText = step.turn === 'editor' ? (item.assignee ? `Waiting on ${name(item.assignee).split(' (')[0]}` : 'Waiting on an editor')
+    : step.turn === 'approver' ? 'Waiting on Emily or Scott' : step.turn === 'anyone' ? 'Anyone can do this' : '';
+  const fmtDay = (d: string, long = false) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', long ? { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' } : { month: 'short', day: 'numeric', timeZone: 'UTC' });
+
+  const uploadForm = (
+    <form action={submitVersion} className="step-form">
+      <input type="hidden" name="item_id" value={item.id} />
+      <label>The video or photo</label>
+      <MediaField itemId={item.id} defaultValue={latest?.media_url ?? ''} />
+      <label htmlFor="caption">Caption</label>
+      <textarea id="caption" name="caption" rows={3} defaultValue={latest?.caption ?? ''} />
+      <fieldset className="checklist">
+        <legend>Check each one before you send it</legend>
+        {CHECKS.map(([k, label]) => (
+          <label className="check" key={k}><input type="checkbox" name={k} /> {label}</label>
+        ))}
+      </fieldset>
+      <SubmitButton className="wide big" pendingText="Sending…">Send for review</SubmitButton>
+    </form>
+  );
+
   return (
     <>
-      <p style={{ margin: '0 0 10px' }}><Link href="/" className="muted">← Back to the board</Link></p>
-      <div style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>
-        <h1>{item.title}</h1>
-        <StatusSign status={item.status} />
-      </div>
+      <p style={{ margin: '0 0 10px' }}><Link href="/" className="muted">← Board</Link></p>
+      <h1 className="item-title">{item.title}</h1>
       <p className="sub">
-        {[item.assignee && `On it: ${name(item.assignee)}`, KIND_LABEL[item.kind], item.due_on && `Due ${new Date(item.due_on + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}`, item.platforms, item.post_on && `Posts ${new Date(item.post_on + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' })}`, promo && `${promo.name} (${promo.promo_code})`]
-          .filter(Boolean).join('  ·  ')}
+        {[KIND_LABEL[item.kind], item.due_on && `Due ${fmtDay(item.due_on)}`, item.post_on && `Posts ${fmtDay(item.post_on, true)}`, item.platforms, promo && `${promo.name} (${promo.promo_code})`]
+          .filter(Boolean).join(' · ')}
       </p>
-      {item.details && <div className="panel" style={{ whiteSpace: 'pre-wrap', marginBottom: 16 }}><h3>Request</h3>{item.details}</div>}
-      {profile && !['posted', 'archived'].includes(item.status) && (
-        <details className="panel edit-req" style={{ marginBottom: 16 }}>
-          <summary>Edit request details</summary>
+
+      <ol className="progress" aria-label="Progress">
+        {STAGES.map((st: string, i: number) => (
+          <li key={st} className={i < stage ? 'done' : i === stage ? 'now' : ''} aria-current={i === stage ? 'step' : undefined}>{st}</li>
+        ))}
+      </ol>
+
+      {error && <Flash kind="error"><strong>Didn’t work.</strong> {error}</Flash>}
+      {ok && <Flash kind="ok">{ok}</Flash>}
+
+      <section className={`next ${step.action ? 'yours' : ''}`} aria-label="Next step">
+        <h2>{step.title}</h2>
+        {turnText && <p className="turn">{step.action && step.turn !== 'anyone' ? 'Your turn' : turnText}</p>}
+        {sentBack?.note && <p className="sent-back"><strong>What to change:</strong> “{sentBack.note}”</p>}
+        {item.status === 'in_review' && failed.length > 0 && (
+          <p className="error" style={{ margin: '0 0 10px' }}>{failed.length === 1 ? 'One brand check was not ticked' : `${failed.length} brand checks were not ticked`}, so this can only be sent back.</p>
+        )}
+
+        {step.action === 'start' && (
+          <form action={stepAction}><input type="hidden" name="item_id" value={item.id} /><input type="hidden" name="to" value="editing" />
+            <SubmitButton className="wide big" pendingText="Starting…">Start editing</SubmitButton></form>
+        )}
+        {step.action === 'upload' && uploadForm}
+        {step.action === 'decide' && latest && (
+          <form action={reviewVersion} className="step-form">
+            <input type="hidden" name="item_id" value={item.id} />
+            <input type="hidden" name="version_id" value={latest.id} />
+            <label htmlFor="note">Note (needed if you send it back)</label>
+            <textarea id="note" name="note" rows={2} placeholder="What to change, or a quick “looks great”" />
+            <div className="two-buttons">
+              {failed.length === 0 && <SubmitButton name="decision" value="approved" className="big" pendingText="Saving…">Approve</SubmitButton>}
+              <SubmitButton name="decision" value="changes_needed" className="warn big" pendingText="Saving…">Send back</SubmitButton>
+            </div>
+          </form>
+        )}
+        {step.action === 'post' && (
+          <form action={stepAction}><input type="hidden" name="item_id" value={item.id} /><input type="hidden" name="to" value="posted" />
+            <p className="muted" style={{ marginTop: 0 }}>Press this once it’s live. It locks the post.</p>
+            <SubmitButton className="wide big" pendingText="Saving…">It’s posted</SubmitButton></form>
+        )}
+        {step.action === 'archive' && (
+          <form action={stepAction}><input type="hidden" name="item_id" value={item.id} /><input type="hidden" name="to" value="archived" />
+            <SubmitButton className="wide secondary" pendingText="Saving…">Archive</SubmitButton></form>
+        )}
+      </section>
+
+      {latest && (
+        <section className="panel" aria-label={`Version ${latest.number}`}>
+          <div className="version-head">
+            <h3>{versions.length > 1 ? `Version ${latest.number}` : 'The video'}</h3>
+            <span className="muted">{name(latest.submitted_by).split(' (')[0]}, {when(latest.submitted_at)}</span>
+          </div>
+          <Review key={latest.id} versionId={latest.id} url={playUrl.get(latest.id) ?? null} fileKey={latest.media_url} canComment={!!profile && item.status !== 'archived'}
+            notes={(cdata ?? []).filter((c) => c.version_id === latest.id).map((c) => ({
+              id: c.id, at_seconds: c.at_seconds == null ? null : Number(c.at_seconds), body: c.body,
+              author: `${name(c.author).split(' (')[0]}, ${when(c.created_at)}`, created_at: c.created_at, resolved: !!c.resolved_at }))} />
+          <p className="caption">{latest.caption || <span className="muted">No caption yet</span>}</p>
+          {(() => { const prev = versions[1]; const changes = prev ? versionChanges(prev, latest, CHECKS) : null; return changes?.captionChanged ? (
+            <details className="fold"><summary>What changed since version {prev!.number}</summary>
+              <p className="diff">{wordDiff(prev!.caption, latest.caption).map((r: { type: string; text: string }, k: number) =>
+                r.type === 'same' ? <span key={k}>{r.text}</span> : r.type === 'add' ? <ins key={k}>{r.text}</ins> : <del key={k}>{r.text}</del>)}</p>
+            </details>) : null; })()}
+        </section>
+      )}
+
+      <details className="panel fold">
+        <summary>The request{!['posted', 'archived'].includes(item.status) ? ' (tap to edit)' : ''}</summary>
+        {item.details ? <p style={{ whiteSpace: 'pre-wrap' }}>{item.details.replace(/\*\*/g, '')}</p> : <p className="muted">No details written.</p>}
+        {profile && !['posted', 'archived'].includes(item.status) && (
           <form action={updateItem}>
             <input type="hidden" name="item_id" value={item.id} />
             <label htmlFor="e-title">Name</label>
@@ -79,7 +163,7 @@ export default async function Item({ params, searchParams }: {
             <select id="e-kind" name="kind" defaultValue={item.kind}>
               {Object.entries(KIND_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
             </select>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            <div className="two-col">
               <div><label htmlFor="e-due">Due date</label><input id="e-due" name="due_on" type="date" defaultValue={item.due_on ?? ''} /></div>
               <div><label htmlFor="e-post">Post date</label><input id="e-post" name="post_on" type="date" defaultValue={item.post_on ?? ''} /></div>
             </div>
@@ -89,151 +173,46 @@ export default async function Item({ params, searchParams }: {
             <textarea id="e-det" name="details" rows={5} defaultValue={item.details} />
             <div className="actions"><SubmitButton pendingText="Saving…">Save changes</SubmitButton></div>
           </form>
-        </details>
-      )}
-      {error && <Flash kind="error"><strong>Refused.</strong> {error}</Flash>}
-      {ok && <Flash kind="ok">{ok}</Flash>}
+        )}
+      </details>
 
-      <div className="item-layout">
-        <div>
-          {versions.length === 0 && (
-            <div className="panel"><h3>No versions yet</h3><p className="muted">{isCM ? 'Submit the first version on the right when it’s ready for review.' : 'The Content Manager hasn’t submitted this one yet.'}</p></div>
-          )}
-          {versions.map((v, idx) => {
+      {(versions.length > 1 || reviews.length > 0) && (
+        <details className="panel fold">
+          <summary>Earlier versions and decisions</summary>
+          {versions.map((v) => {
             const vr = reviews.filter((r) => r.version_id === v.id);
-            const isLatest = v.id === latest?.id;
-            const prev = versions[idx + 1];
-            const changes = isLatest && prev ? versionChanges(prev, v, CHECKS) : null;
             return (
-              <article className={`panel${isLatest ? '' : ' older'}`} key={v.id} aria-label={`Version ${v.number}`}>
-                <div className="version-head">
-                  <h3>Version {v.number}{isLatest && <span className="muted" style={{ fontFamily: 'var(--body)', fontWeight: 400 }}>  (latest)</span>}</h3>
-                  <span className="muted">{name(v.submitted_by)}, {when(v.submitted_at)}</span>
-                </div>
-                {changes && (
-                  <div className="changes" aria-label={`Changes since version ${prev!.number}`}>
-                    <strong>Changes since version {prev!.number}</strong>
-                    {!changes.any && <div className="muted">Nothing changed. Same caption, media and checklist.</div>}
-                    {changes.captionChanged && (
-                      <p className="diff">
-                        {wordDiff(prev!.caption, v.caption).map((r: { type: string; text: string }, k: number) =>
-                          r.type === 'same' ? <span key={k}>{r.text}</span> : r.type === 'add' ? <ins key={k}>{r.text}</ins> : <del key={k}>{r.text}</del>)}
-                      </p>
-                    )}
-                    {changes.mediaChanged && <div className="muted">New photo or video linked.</div>}
-                    {changes.checks.map((c: { label: string; now: boolean }) => (
-                      <div key={c.label} className={c.now ? 'flip-pass' : 'flip-fail'}>{c.now ? 'Now passes' : 'Now fails'}: {c.label}</div>
-                    ))}
-                  </div>
-                )}
-                {isLatest && (
-                  <Review key={v.id} versionId={v.id} url={playUrl.get(v.id) ?? null} fileKey={v.media_url} canComment={!!profile && item.status !== 'archived'}
-                    notes={(cdata ?? []).filter((c) => c.version_id === v.id).map((c) => ({
-                      id: c.id, at_seconds: c.at_seconds == null ? null : Number(c.at_seconds), body: c.body,
-                      author: `${name(c.author)}, ${when(c.created_at)}`, created_at: c.created_at, resolved: !!c.resolved_at }))} />
-                )}
-                {!isLatest && playUrl.get(v.id) && (
-                  <a className="media-link" href={playUrl.get(v.id)!} target="_blank" rel="noreferrer">
-                    Open version {v.number}{(() => { const n = (cdata ?? []).filter((c) => c.version_id === v.id).length; return n ? ` (${n} ${n === 1 ? 'comment' : 'comments'})` : ''; })()}
-                  </a>
-                )}
-                <p style={{ fontSize: 17, margin: '8px 0' }}>{v.caption || <span className="muted">No caption</span>}</p>
+              <div key={v.id} className="older-v">
+                <strong>Version {v.number}</strong> <span className="muted">{name(v.submitted_by).split(' (')[0]}, {when(v.submitted_at)}</span>
+                {v.id !== latest?.id && playUrl.get(v.id) && <> · <a href={playUrl.get(v.id)!} target="_blank" rel="noreferrer">open</a></>}
                 <ul className="checks" aria-label="Brand checklist">
                   {CHECKS.map(([k, label]) => <li key={k} className={v[k] ? 'pass' : 'fail'}>{label}</li>)}
                 </ul>
                 {vr.map((r) => (
                   <div key={r.id} className={`verdict ${r.decision === 'approved' ? 'yes' : 'no'}`}>
-                    <strong>{r.decision === 'approved' ? 'Approved' : 'Sent back'}</strong> by {name(r.reviewer)}, {when(r.created_at)}
+                    <strong>{r.decision === 'approved' ? 'Approved' : 'Sent back'}</strong> by {name(r.reviewer).split(' (')[0]}, {when(r.created_at)}
                     {r.note && <div>“{r.note}”</div>}
                   </div>
                 ))}
-              </article>
+              </div>
             );
           })}
-          {!!activity?.length && (
-            <section className="panel" aria-label="History">
-              <h3>History</h3>
-              <ul className="history">
-                {activity.map((a) => (
-                  <li key={a.id}>
-                    {when(a.at)}: {name(a.actor)}, {a.action}
-                    {(a.detail as { note?: string })?.note ? `, “${(a.detail as { note?: string }).note}”` : ''}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-        </div>
+        </details>
+      )}
 
-        <aside className="decide">
-          {isApprover && latest && item.status === 'in_review' && (
-            <form action={reviewVersion} className="panel">
-              <input type="hidden" name="item_id" value={item.id} />
-              <input type="hidden" name="version_id" value={latest.id} />
-              <h3>Your decision on version {latest.number}</h3>
-              {failed.length > 0 && (
-                <p className="error" style={{ margin: '10px 0 0' }}>
-                  {failed.length === 1 ? 'One brand check failed' : `${failed.length} brand checks failed`}, so this can only be sent back.
-                </p>
-              )}
-              <label htmlFor="note">Note for the Content Manager</label>
-              <textarea id="note" name="note" placeholder="What to change, or why it’s good to go" />
-              <div className="actions">
-                {failed.length === 0 && <SubmitButton name="decision" value="approved" pendingText="Saving…">Approve</SubmitButton>}
-                <SubmitButton name="decision" value="changes_needed" className="warn" pendingText="Saving…">Send back</SubmitButton>
-              </div>
-            </form>
-          )}
-          {isApprover && item.status !== 'in_review' && (
-            <div className="panel">
-              <h3>{item.status === 'ready' ? 'Ready to post' : item.status === 'approved' ? 'Approved' : 'Nothing to decide yet'}</h3>
-              <p className="muted" style={{ marginBottom: 0 }}>
-                {item.status === 'approved' ? 'The Content Manager can now mark it ready to post.'
-                  : item.status === 'ready' ? 'It’s scheduled to go out on its post date.'
-                  : 'You’ll be able to approve it once the Content Manager submits a version for review.'}
-              </p>
-            </div>
-          )}
-
-          {item.status === 'ready' && (
-            <form action={markPosted} className="panel">
-              <input type="hidden" name="item_id" value={item.id} />
-              <h3>Went live?</h3>
-              <p className="muted">Mark it posted once it’s out. Posted items are locked.</p>
-              <SubmitButton className="wide secondary" pendingText="Saving…">Mark as posted</SubmitButton>
-            </form>
-          )}
-          {item.status === 'posted' && (
-            <div className="panel"><h3>Posted</h3><p className="muted" style={{ marginBottom: 0 }}>This one is live and locked. Start a new post for changes.</p></div>
-          )}
-
-          {isCM && item.status !== 'posted' && (
-            <>
-              <form action={markReady} className="panel">
-                <input type="hidden" name="item_id" value={item.id} />
-                <h3>Ready to post?</h3>
-                <p className="muted">Works only when the latest version is approved with every brand check passed.</p>
-                <SubmitButton className="wide" pendingText="Checking…">Mark ready to post</SubmitButton>
-              </form>
-              <form action={submitVersion} className="panel">
-                <input type="hidden" name="item_id" value={item.id} />
-                <h3>Submit version {(latest?.number ?? 0) + 1}</h3>
-                <label htmlFor="caption">Caption</label>
-                <textarea id="caption" name="caption" defaultValue={latest?.caption ?? ''} />
-                <label>The video or photo</label>
-                <MediaField itemId={item.id} defaultValue={latest?.media_url ?? ''} />
-                <fieldset style={{ border: 0, padding: 0, margin: '12px 0 0' }}>
-                  <legend style={{ fontSize: 14, fontWeight: 600 }}>Brand checklist</legend>
-                  {CHECKS.map(([k, label]) => (
-                    <label className="check" key={k}><input type="checkbox" name={k} /> {label}</label>
-                  ))}
-                </fieldset>
-                <div className="actions"><SubmitButton className="wide" pendingText="Submitting…">Submit for review</SubmitButton></div>
-              </form>
-            </>
-          )}
-        </aside>
-      </div>
+      {!!activity?.length && (
+        <details className="panel fold">
+          <summary>History</summary>
+          <ul className="history">
+            {activity.map((a) => (
+              <li key={a.id}>
+                {when(a.at)}: {name(a.actor).split(' (')[0]}, {a.action}
+                {(a.detail as { note?: string })?.note ? `, “${(a.detail as { note?: string }).note}”` : ''}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
     </>
   );
 }
