@@ -68,6 +68,9 @@ Each line is a check the tests run.
 22. Sending something to Revision needs a note saying what to change.
 23. A new item always starts at the beginning (Request for Approvers, Editing for Content Managers); nobody can create one already approved, ready or posted.
 24. Approvers can file requests (name, type, due date, details).
+25. Video review: a cut is uploaded into Greenlight (private storage, staff only) or linked; staff leave comments pinned to a moment, shown as markers on the timeline.
+26. Comments are never edited or deleted; they can only be marked resolved or reopened.
+27. Only staff can upload or view files in the media bucket; signed-out visitors see nothing.
 
 ## 6. Won't do, and open questions
 

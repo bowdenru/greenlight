@@ -5,7 +5,8 @@ import { me, CHECKS, KIND_LABEL } from '../../lib/supabase';
 import { submitVersion, reviewVersion, markReady, markPosted } from '../../actions';
 import { SubmitButton } from '../../components/SubmitButton';
 import { StatusSign } from '../../components/StatusSign';
-import { Media } from '../../components/Media';
+import { Review } from '../../components/Review';
+import { MediaField } from '../../components/MediaField';
 import { wordDiff, versionChanges } from '../../lib/compare.mjs';
 
 export const dynamic = 'force-dynamic';
@@ -36,6 +37,17 @@ export default async function Item({ params, searchParams }: {
     : { data: [] };
   const reviews = (rdata ?? []) as Review[];
   const { data: people } = await sb.from('profiles').select('id, name');
+  const { data: cdata } = vIds.length
+    ? await sb.from('comments').select('id, version_id, at_seconds, body, author, created_at, resolved_at').in('version_id', vIds)
+    : { data: [] };
+  // Uploaded files are private; give each version a short-lived link to play it.
+  const playUrl = new Map<number, string | null>();
+  await Promise.all(versions.map(async (v) => {
+    if (v.media_url?.startsWith('storage:')) {
+      const { data } = await sb.storage.from('media').createSignedUrl(v.media_url.slice(8), 60 * 60 * 4);
+      playUrl.set(v.id, data?.signedUrl ?? null);
+    } else playUrl.set(v.id, v.media_url);
+  }));
   const { data: activity } = await sb.from('audit_log').select('id, actor, action, detail, at').eq('item_id', id).order('id', { ascending: false }).limit(30);
   const name = (uid: string | null) => (uid ? people?.find((p) => p.id === uid)?.name ?? 'Someone' : 'Greenlight');
   const latest = versions[0] ?? null;
@@ -91,8 +103,17 @@ export default async function Item({ params, searchParams }: {
                     ))}
                   </div>
                 )}
-                {isLatest && <Media url={v.media_url} />}
-                {!isLatest && v.media_url && <a className="media-link" href={v.media_url} target="_blank" rel="noreferrer">Open the photo or video for version {v.number}</a>}
+                {isLatest && (
+                  <Review versionId={v.id} url={playUrl.get(v.id) ?? null} canComment={!!profile && item.status !== 'archived'}
+                    notes={(cdata ?? []).filter((c) => c.version_id === v.id).map((c) => ({
+                      id: c.id, at_seconds: c.at_seconds == null ? null : Number(c.at_seconds), body: c.body,
+                      author: `${name(c.author)}, ${when(c.created_at)}`, created_at: c.created_at, resolved: !!c.resolved_at }))} />
+                )}
+                {!isLatest && playUrl.get(v.id) && (
+                  <a className="media-link" href={playUrl.get(v.id)!} target="_blank" rel="noreferrer">
+                    Open version {v.number}{(() => { const n = (cdata ?? []).filter((c) => c.version_id === v.id).length; return n ? ` (${n} ${n === 1 ? 'comment' : 'comments'})` : ''; })()}
+                  </a>
+                )}
                 <p style={{ fontSize: 17, margin: '8px 0' }}>{v.caption || <span className="muted">No caption</span>}</p>
                 <ul className="checks" aria-label="Brand checklist">
                   {CHECKS.map(([k, label]) => <li key={k} className={v[k] ? 'pass' : 'fail'}>{label}</li>)}
@@ -176,8 +197,8 @@ export default async function Item({ params, searchParams }: {
                 <h3>Submit version {(latest?.number ?? 0) + 1}</h3>
                 <label htmlFor="caption">Caption</label>
                 <textarea id="caption" name="caption" defaultValue={latest?.caption ?? ''} />
-                <label htmlFor="media_url">Link to the photo or video</label>
-                <input id="media_url" name="media_url" defaultValue={latest?.media_url ?? ''} placeholder="https://…/photo.jpg" />
+                <label>The video or photo</label>
+                <MediaField itemId={item.id} defaultValue={latest?.media_url ?? ''} />
                 <fieldset style={{ border: 0, padding: 0, margin: '12px 0 0' }}>
                   <legend style={{ fontSize: 14, fontWeight: 600 }}>Brand checklist</legend>
                   {CHECKS.map(([k, label]) => (

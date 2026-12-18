@@ -259,3 +259,30 @@ table.promos { min-width: 1000px; }
 @media (max-width: 900px) { .board { grid-template-columns: repeat(7, 240px); } }
 a.button { display: inline-block; font-weight: 600; background: var(--juniper); color: #fff; border-radius: 8px; padding: 9px 16px; text-decoration: none; }
 a.button:hover { filter: brightness(1.08); }
+
+/* ── Video review ─────────────────────────────────────── */
+.review .media { width: 100%; max-height: 70vh; background: #111; border-radius: 8px; display: block; }
+.markers { position: relative; height: 18px; margin: 6px 0 4px; background: #dfe3d9; border-radius: 9px; }
+.markers .playhead { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink); transform: translateX(-1px); pointer-events: none; }
+.markers .mk { position: absolute; top: 2px; width: 14px; height: 14px; padding: 0; border-radius: 50%; background: var(--oxide); border: 2px solid #fff; transform: translateX(-7px); cursor: pointer; }
+.markers .mk.done { background: var(--juniper); opacity: .6; }
+.comment-box { margin: 10px 0; }
+.comment-box textarea { width: 100%; }
+.comment-box .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 6px; flex-wrap: wrap; }
+.notes-head { display: flex; justify-content: space-between; align-items: baseline; margin-top: 12px; }
+button.link { background: none; color: var(--sky); padding: 0; font-weight: 600; }
+.notes { list-style: none; padding: 0; margin: 6px 0 12px; }
+.notes li { display: grid; grid-template-columns: 22px 1fr; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); }
+.notes li.done .body { text-decoration: line-through; color: var(--muted); }
+.notes .ts { background: var(--oxide-soft); color: var(--oxide); padding: 1px 7px; border-radius: 4px; font-size: 13px; margin-right: 6px; }
+.notes .who { font-size: 12.5px; color: var(--muted); }
+.media-field .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-bottom: 8px; }
+.media-field .seg button { background: var(--paper); color: var(--ink); border-radius: 0; padding: 6px 12px; font-size: 14px; }
+.media-field .seg button.on { background: var(--juniper); color: #fff; }
+.media-field .drop { display: block; border: 2px dashed var(--line); border-radius: 8px; padding: 14px; text-align: center; cursor: pointer; font-size: 14px; color: var(--muted); }
+.media-field .drop input { display: none; }
+.media-field .drop.done { border-color: var(--juniper); color: var(--juniper); }
+.media-field .drop.error { border-color: var(--oxide); color: var(--oxide); }
+.media-field .bar { height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; margin-top: 6px; }
+.media-field .bar div { height: 100%; width: 40%; background: var(--juniper); animation: slide 1.1s infinite linear; }
+@keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
