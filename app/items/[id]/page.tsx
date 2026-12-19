@@ -10,6 +10,8 @@ import { nextStep, STAGES, stageOf } from '../../lib/nextstep.mjs';
 import { SubmitButton } from '../../components/SubmitButton';
 import { Review } from '../../components/Review';
 import { MediaField } from '../../components/MediaField';
+import { CaptionField, BrandNotes } from '../../components/CaptionField';
+import { brandIssues } from '../../lib/brand.mjs';
 import { wordDiff, versionChanges } from '../../lib/compare.mjs';
 
 export const dynamic = 'force-dynamic';
@@ -115,7 +117,7 @@ export default async function Item({ params, searchParams }: {
       <label>The video or photo</label>
       <MediaField itemId={item.id} defaultValue={latest?.media_url ?? ''} />
       <label htmlFor="caption">Caption</label>
-      <textarea id="caption" name="caption" rows={3} defaultValue={latest?.caption ?? ''} />
+      <CaptionField defaultValue={latest?.caption ?? ''} />
       <fieldset className="checklist">
         <legend>Check each one before you send it</legend>
         {CHECKS.map(([k, label]) => (
@@ -252,6 +254,7 @@ export default async function Item({ params, searchParams }: {
               id: c.id, at_seconds: c.at_seconds == null ? null : Number(c.at_seconds), body: c.body,
               author: `${name(c.author).split(' (')[0]}, ${when(c.created_at)}`, created_at: c.created_at, resolved: !!c.resolved_at }))} />
           <p className="caption">{latest.caption || <span className="muted">No caption yet</span>}</p>
+          {latest.caption && <BrandNotes issues={brandIssues(latest.caption) as { level: string; text: string }[]} />}
           {(() => { const prev = versions[1]; const changes = prev ? versionChanges(prev, latest, CHECKS) : null; return changes?.captionChanged ? (
             <details className="fold"><summary>What changed since version {prev!.number}</summary>
               <p className="diff">{wordDiff(prev!.caption, latest.caption).map((r: { type: string; text: string }, k: number) =>

@@ -3,6 +3,19 @@ import { createClient } from '@supabase/supabase-js';
 import { tokenClient, CHECKS, SUPABASE_URL, SUPABASE_ANON_KEY } from '../../lib/supabase';
 import { keyFromRequest, keyMatches, toolAllowed, isPersonalKey, TOOL_ROLES } from '../../lib/mcp-auth.mjs';
 import { friendly } from '../../lib/friendly.mjs';
+import { brandIssues, legalLine } from '../../lib/brand.mjs';
+
+/** Brand words to fix in a caption, as one line an AI can act on. */
+const brandNote = (caption: unknown) => {
+  const fixes = (brandIssues(String(caption ?? '')) as { level: string; text: string }[]).map((i) => i.text);
+  return fixes.length ? ` Brand check: ${fixes.join(' ')}` : ' Brand check: words look right.';
+};
+
+const BRAND_RULES = () =>
+  'Brand rules (Warner Bros. and Jellystone Park Zion): always the full names Jellystone Park, Yogi Bear, Boo Boo, Cindy Bear, Ranger Smith (never "Yogi" or "Jellystone" alone); ' +
+  '™ on the first plain use (Jellystone Park™, Yogi Bear™), never on a possessive (Yogi Bear\'s); never plural ("Jellystone Parks"); never split a name across lines. ' +
+  'Characters never endorse anything and never appear with alcohol, smoking, weapons or danger. No other brands or characters in shots. Real park footage only, no AI-made or AI-altered park imagery. ' +
+  'Posts are experience-focused for families with kids 6 to 12, water attractions first. Legal line where required: ' + legalLine();
 
 export const dynamic = 'force-dynamic';
 
@@ -203,7 +216,7 @@ async function callTool(name: string, args: Record<string, unknown>) {
     for (const [k] of CHECKS) row[k] = args[k] === true;
     const { data, error } = await sb.from('versions').insert(row).select('number, item_id').single();
     if (error) return text(`Refused by Greenlight: ${error.message}`, true);
-    return text(`Submitted v${data.number} of item ${data.item_id}. It is now in review and needs an Approver's sign-off.`);
+    return text(`Submitted v${data.number} of item ${data.item_id}. It is now in review and needs an Approver's sign-off.${brandNote(args.caption)}`);
   }
 
   if (name === 'mark_ready') {
@@ -250,7 +263,7 @@ async function personalCall(key: string, name: string, args: Record<string, unkn
       c_legal: args.check_legal === true, c_safe: args.check_safe_area === true,
     });
     if (error) return refused(error.message);
-    return text(`Submitted v${data} of item ${args.item_id} as ${me.name}. It is now in review and needs an Approver's sign-off.`);
+    return text(`Submitted v${data} of item ${args.item_id} as ${me.name}. It is now in review and needs an Approver's sign-off.${brandNote(args.caption)}`);
   }
   if (name === 'mark_ready') {
     const { error } = await sb.rpc('mcp_mark_ready', { p_key: key, p_item: Number(args.item_id) });
@@ -303,7 +316,7 @@ async function handle(msg: Rpc, unlocked: boolean, hint = '', personal: string |
         protocolVersion: (msg.params?.protocolVersion as string) ?? PROTOCOL,
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: 'greenlight', title: 'Greenlight · Jellystone Park Zion', version: '1.0.0' },
-        instructions: 'Greenlight approval desk. Nothing can be marked ready to post until an Approver signs off on the latest version.',
+        instructions: 'Greenlight approval desk. Nothing can be marked ready to post until an Approver signs off on the latest version. ' + BRAND_RULES(),
       });
     case 'ping':
       return result(msg.id, {});

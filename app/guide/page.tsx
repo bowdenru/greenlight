@@ -1,3 +1,4 @@
+import { legalLine } from '../lib/brand.mjs';
 import Link from 'next/link';
 import { me } from '../lib/supabase';
 
@@ -70,6 +71,32 @@ export default async function Guide() {
           <li>Required offer or legal line is there (if it’s a promo)</li>
         </ul>
         <p className="muted">If any box is left unticked, the post can only be sent back, not approved.</p>
+      </section>
+
+      <section className="card" id="brand">
+        <h2>Brand rules</h2>
+        <p className="muted" style={{ marginTop: 0 }}>From the park’s brand folder: the Warner Bros. guidelines, the franchise brand standards and the 2027 Jellystone Park™ Zion standards. The caption box checks the words for you as you type.</p>
+        <h3>Words</h3>
+        <ul>
+          <li>Always the full names: <b>Jellystone Park, Yogi Bear, Boo Boo, Cindy Bear, Ranger Smith</b>. Never “Yogi”, “Jellystone”, “Cindy” or “Boo Boo Bear”.</li>
+          <li>Add ™ the first time each name appears: Jellystone Park™, Yogi Bear™. No ™ on a possessive (“Yogi Bear’s”). Never plural (“Jellystone Parks”), never split across two lines.</li>
+          <li>Characters never endorse anything, never get speech bubbles, and never appear with alcohol, smoking, weapons or anything unsafe.</li>
+          <li>Legal line, where needed: <code className="legal">{legalLine()}</code> The number at the end changes to (s27) on January 1, 2027.</li>
+        </ul>
+        <h3>What to show</h3>
+        <ul>
+          <li>Real park footage is the hero: kids mid-splash, families at the site, the attraction in use. Faces and motion, shot low or at eye level.</li>
+          <li>No AI-made or AI-altered park shots, no empty pools or campsites, no heavy filters.</li>
+          <li>No other brands or characters in frame: superhero shirts, sports logos, licensed toys.</li>
+          <li>Talk to moms with kids 6 to 12 within about 3 hours’ drive. Water attractions first, then activities, then character moments.</li>
+        </ul>
+        <h3>Look (graphics)</h3>
+        <ul>
+          <li>Colours: Zion Blue #0596E8 for water, Green #71C265 for dates and codes, Sunshine #FBD53A for prices only, Yogi Red #D31145 for the one main button.</li>
+          <li>Fonts: Luckiest Guy for headlines (all caps, two lines max), Barlow Condensed for subheads, Barlow for body. Four fonts at most.</li>
+          <li>Hard black shadows down and to the right, never blurred. Feed posts 4:5 (1080 × 1350). Logo flat in a corner, never changed.</li>
+          <li>Character art only from the franchise library, never redrawn, recoloured, AI-restyled or placed as if it’s really in the park.</li>
+        </ul>
       </section>
 
       <section className="card">
