@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { createClient as createPlainClient } from '@supabase/supabase-js';
 import { cookies } from 'next/headers';
+import { viewAs } from './viewas.mjs';
 
 export const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? process.env.SUPABASE_URL ?? '';
 export const SUPABASE_ANON_KEY =
@@ -36,8 +37,11 @@ export type Role = 'approver' | 'content_manager';
 export async function me() {
   const sb = await userClient();
   const { data } = await sb.auth.getUser();
-  if (!data.user) return { sb, user: null, profile: null as null | { id: string; name: string; role: Role } };
-  const { data: profile } = await sb.from('profiles').select('id, name, role').eq('id', data.user.id).single();
+  type P = { id: string; name: string; role: Role; realRole: Role; preview: boolean };
+  if (!data.user) return { sb, user: null, profile: null as null | P };
+  const { data: row } = await sb.from('profiles').select('id, name, role').eq('id', data.user.id).single();
+  // Pages show the GM's view when the Content Manager switched it on; actions use realRole and the database checks the real role.
+  const profile = viewAs(row, (await cookies()).get('gl_view')?.value) as null | P;
   return { sb, user: data.user, profile };
 }
 

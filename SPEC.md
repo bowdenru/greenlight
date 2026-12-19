@@ -88,6 +88,7 @@ Each line is a check the tests run.
 37. When the Content Manager submits a version, each Approver's summary line starts "Waiting on you:" and the email subject says how many posts are waiting on them.
 38. The Analytics page (any staff) shows posts, views, interactions, engagement and new followers for 24 hours, a week, month, 90 days, 180 days, a year or 3 years, with plain-language findings, best and worst posts, results by platform, day, time of day and type, follower trends, and every post sortable. Posts link to their Greenlight card by caption.
 39. Analytics works like YouTube Studio: four tabs (views, likes/comments/shares/saves, posts, new followers), each with a green ▲ or red ▼ change against the period before, over one big chart of the chosen tab with the period before as a dashed line and an optional split by platform. Dragging or tapping along any chart, including each platform's follower chart, shows the exact numbers for that point. Every chart has a table view. "What's working" is at most three short lines. The platform table shows ▲▼ for each number.
+40. The Content Manager can switch on "See it as the GM": pages show what an Approver sees, with a banner and every button hidden. Actions still run as the Content Manager and the database still checks the real role, so this view can never approve or schedule. Demo logins are switched off in production.
 
 ## 6. Won't do, and open questions
 

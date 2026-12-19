@@ -480,3 +480,9 @@ pre.raw { white-space: pre-wrap; font-size: 12px; max-height: 480px; overflow: a
 .bar-row.on { background: #fff; }
 .bar-tip { grid-column: 1 / -1; font-size: 13px; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
 td .delta { font-size: 12px; margin-left: 4px; }
+
+/* "See it as the GM" (Content Manager only): pages as an Approver sees them, with every button switched off */
+.preview-bar { background: #fff4d6; border-bottom: 1px solid #e8d49a; padding: 10px 20px; display: flex; gap: 12px; align-items: center; justify-content: center; flex-wrap: wrap; font-size: 14px; }
+.preview-offer { max-width: 1200px; margin: 0 auto; padding: 8px 20px 0; display: flex; justify-content: flex-end; }
+button.small { padding: 5px 12px; font-size: 13.5px; }
+.gm-preview main form:not(.keep), .gm-preview main a.button { display: none !important; }

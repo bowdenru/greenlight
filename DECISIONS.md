@@ -59,3 +59,11 @@
 **Why:** Russell asked for YouTube Studio's feel: exact numbers on hover, and green/red arrows. Metricool gives each post's lifetime views, not views per day. So the views chart counts a post's views on the day it went out, and the page says so.
 
 **Revisit if:** Metricool exposes daily views per account. Then chart those instead.
+
+## 2026-12-19: GM view instead of a second login
+
+**Decision:** Russell wanted to keep GM-level access after the demo logins were switched off. Instead of keeping the demo GM account, the Content Manager gets a read-only "See it as the GM" switch. It is a cookie that changes only what pages show.
+
+**Why:** With a GM login of his own, Russell could approve his own posts. That would get around the one rule.
+
+**Revisit if:** Russell needs to act as an Approver. In that case Emily should add him on the Team page, and he still can't approve his own submissions.
