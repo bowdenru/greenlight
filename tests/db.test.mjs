@@ -541,14 +541,16 @@ test('35. anyone signed in can add ideas and turn one into a Request (never furt
 const schedule = (user, itemId, at = 'now() + interval \'1 day\'') =>
   as(user, (c) => c.query(`select schedule_item($1, ${at}, 'instagram,facebook,tiktok,youtube', 'mc-123')`, [itemId]));
 
-test('36. only an approved item can be scheduled; either role can schedule it; people without a role cannot', async () => {
+test('36. only an approved item can be scheduled, and only by the Content Manager', async () => {
   await ensureStranger();
   const item = await newItem();
   const v = await submit(item.id);
   await assert.rejects(schedule(U.cm, item.id), /not approved/i);              // still in review
   await review(v.id, 'approved', U.gm);
   await assert.rejects(schedule(STRANGER, item.id));
-  await schedule(U.gm, item.id);                                               // an approver can
+  await assert.rejects(schedule(U.gm, item.id), /content manager/i);           // approvers suggest; they don't schedule
+  assert.equal(await status(item.id), 'approved');
+  await schedule(U.cm, item.id);                                               // the Content Manager does
   assert.equal(await status(item.id), 'scheduled');
   const row = await one(admin, 'select scheduled_for, networks, metricool_id from items where id = $1', [item.id]);
   assert.ok(row.scheduled_for && row.networks.includes('tiktok') && row.metricool_id === 'mc-123');
@@ -592,4 +594,31 @@ test('38. the background check can mark a scheduled post as posted, but only onc
   await schedule(U.cm, third.id);
   await setStatus(third.id, 'posted');
   assert.equal(await status(third.id), 'posted');
+});
+
+test('39. an Approver can suggest a day and time; the Content Manager hears about it and cannot suggest', async () => {
+  await admin.query('delete from alert_queue');
+  const item = await newItem();
+  const v = await submit(item.id);
+  await review(v.id, 'approved', U.gm);
+  await admin.query('delete from alert_queue');
+  await as(U.gm, (c) => c.query(`select suggest_post($1, '2026-12-24', '17:30')`, [item.id]));
+  const row = await one(admin, 'select post_on, post_time from items where id = $1', [item.id]);
+  assert.equal(row.post_on.toISOString().slice(0, 10), '2026-12-24');
+  assert.equal(row.post_time, '17:30:00');
+  const rows = await pending();
+  assert.deepEqual(rows.map((r) => r.recipient), ['cm@demo.test']);
+  assert.match(rows[0].line, /suggested/i);
+  await assert.rejects(as(U.cm, (c) => c.query(`select suggest_post($1, '2026-12-25', null)`, [item.id])), /approver/i);
+  // a day alone is fine; the time can be left to the Content Manager
+  await as(U.agm, (c) => c.query(`select suggest_post($1, '2026-12-26', null)`, [item.id]));
+  assert.equal((await one(admin, 'select post_time from items where id = $1', [item.id])).post_time, null);
+});
+
+test('40. when the Content Manager sends something in, Approvers get a "waiting on you" line', async () => {
+  await admin.query('delete from alert_queue');
+  const item = await newItem();
+  await submit(item.id);
+  const rows = await pending();
+  assert.ok(rows.length > 0 && rows.every((r) => /^Waiting on you:/.test(r.line)));
 });

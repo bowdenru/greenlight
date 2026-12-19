@@ -46,6 +46,7 @@ export function Board({ cards: initial, approver, ideas = [] }: { cards: Card[];
   // Whose turn, in plain words, for the small line on each card.
   const turnOf = (c: Card) => {
     const s = nextStep(c.status, role);
+    if (['approved', 'ready'].includes(c.status)) return { text: approver ? 'Content Manager schedules' : 'Ready to schedule', mine: !approver };
     if (s.turn === 'editor') return { text: c.who ? `${c.who}’s turn` : 'Editor’s turn', mine: !approver };
     if (s.turn === 'approver') return { text: 'Needs review', mine: approver };
     if (s.turn === 'anyone') return { text: 'Ready to schedule', mine: true };

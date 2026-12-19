@@ -44,6 +44,8 @@ export default async function Guide() {
             <li>When a card says <b>Needs review</b>, open it and watch the video.</li>
             <li>To ask for a change, pause the video and type a note. It pins to that moment.</li>
             <li>Press <b>Approve</b>, or <b>Send back</b> with a note saying what to change. A note is required to send back.</li>
+            <li>When you approve, you can <b>suggest a day</b> (and a time) for it to go out. That’s it: the Content Manager schedules it.</li>
+            <li>You get one email when something is <b>waiting on you</b>, at most every 30 minutes.</li>
           </ol>
         </section>
         <section className={`card ${!approver ? 'mine' : ''}`}>
@@ -53,7 +55,7 @@ export default async function Guide() {
             <li>When it’s cut, upload the video (up to 50 MB) or paste a link, write the caption, and tick the five brand checks.</li>
             <li>Press <b>Send for review</b>. It waits for Emily or Scott.</li>
             <li>If it comes back, the change note is at the top. Fix it and send a new version.</li>
-            <li>Once approved, pick one: <b>Schedule</b> sends it to Metricool for Instagram, Facebook, TikTok and YouTube Shorts and it posts itself. Or <b>Post it yourself</b>: download the video, copy the caption, post it from Instagram or Edits with a trending sound, then press <b>It’s posted</b>.</li>
+            <li>Once approved, you schedule it. If Emily or Scott suggested a day, it’s filled in for you; pick the final day and time. <b>Schedule</b> sends it to Metricool for Instagram, Facebook, TikTok and YouTube Shorts and it posts itself. Or <b>Post it yourself</b>: download the video, copy the caption, post it from Instagram or Edits with a trending sound, then press <b>It’s posted</b>.</li>
           </ol>
         </section>
       </div>
@@ -77,6 +79,7 @@ export default async function Guide() {
           <li><b>Nothing is lost:</b> every version, note and decision is kept in the card’s history. Posted cards are locked.</li>
           <li><b>Your AI:</b> under <Link href="/connect">Connect your AI</Link> you can link Claude, ChatGPT or another AI that supports connectors, then create requests, leave notes and read cards by chat. It can never do more than you can.</li>
           <li><b>Password:</b> click your name in the top bar to change it.</li>
+          <li><b>Analytics:</b> the Analytics page shows every post’s views, likes, comments, shares and saves across all four platforms, the best days and times to post, and what’s working. A posted card also shows how it’s doing.</li>
           <li><b>Scheduled posts:</b> Greenlight marks them Posted by itself once Metricool publishes them. To change one, press <b>Unschedule</b> first.</li>
           <li><b>Music:</b> Metricool can only add songs Instagram allows for scheduling, and always from the start of the song. For a specific trending sound, use <b>Post it yourself</b>.</li>
         </ul>
