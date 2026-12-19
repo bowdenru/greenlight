@@ -51,3 +51,11 @@
 **Why:** Emily wants to approve and nothing more; Russell does the rest. Reading analytics live keeps the database small and always matches Metricool.
 
 **Revisit if:** a second Content Manager joins, or Metricool's API gets slow or rate-limited for 3-year ranges (then store daily snapshots).
+
+## 2026-12-19: Analytics charts, YouTube Studio style
+
+**Decision:** The Analytics page leads with metric tabs and one scrubbable line chart (this period vs. the period before, dashed). Each platform gets its own follower chart. Charts are hand-drawn SVG in a client component, with no chart library. Platform colours are fixed: Instagram #257de0, Facebook #f47230, TikTok #00b894, YouTube #f2a600. These were checked for colour-blind separation on the paper background. Up is juniper ▲ and down is oxide ▼.
+
+**Why:** Russell asked for YouTube Studio's feel: exact numbers on hover, and green/red arrows. Metricool gives each post's lifetime views, not views per day. So the views chart counts a post's views on the day it went out, and the page says so.
+
+**Revisit if:** Metricool exposes daily views per account. Then chart those instead.

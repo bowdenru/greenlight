@@ -183,9 +183,7 @@ export function insights(posts) {
     const best = [...nets].sort((a, b) => b.avgViews - a.avgViews)[0];
     const rest = totals(posts.filter((p) => p.network !== best.key));
     if (rest.avgViews > 0 && best.avgViews > rest.avgViews * 1.2)
-      out.push(`${NETWORK_LABEL[best.key]} gets the most views per post: ${fmtN(best.avgViews)} on average, ${times(best.avgViews / rest.avgViews)} the other platforms.`);
-    const share = all.views > 0 ? best.views / all.views : 0;
-    if (share >= 0.4) out.push(`${pct(share)} of all views came from ${NETWORK_LABEL[best.key]}.`);
+      out.push(`${NETWORK_LABEL[best.key]} gets the most views per post, ${times(best.avgViews / rest.avgViews)} the rest.`);
   }
   const kinds = byKind(posts).filter((g) => g.posts >= 2);
   if (kinds.length >= 2 && kinds[1].avgViews > 0 && kinds[0].avgViews > kinds[1].avgViews * 1.2)
@@ -193,22 +191,22 @@ export function insights(posts) {
   const days = byWeekday(posts).filter((g) => g.posts >= 2);
   if (days.length >= 3) {
     const s = [...days].sort((a, b) => b.avgViews - a.avgViews);
-    if (s[0].avgViews > all.avgViews * 1.15) out.push(`${s[0].key} posts do best, with ${fmtN(s[0].avgViews)} views on average. ${s[s.length - 1].key} is the weakest day.`);
+    if (s[0].avgViews > all.avgViews * 1.15) out.push(`${s[0].key} is the best day to post. ${s[s.length - 1].key} is the weakest.`);
   }
   const parts = byDayPart(posts).filter((g) => g.posts >= 2);
   if (parts.length >= 2) {
     const s = [...parts].sort((a, b) => b.avgViews - a.avgViews);
-    if (s[0].avgViews > all.avgViews * 1.15) out.push(`Posts that go out in the ${s[0].key.toLowerCase()} get the most views.`);
+    if (s[0].avgViews > all.avgViews * 1.15) out.push(`${s[0].key} posts get the most views.`);
   }
   const { top } = ranked(posts, 1);
   if (top[0] && top[0].views && all.avgViews > 0 && top[0].views > all.avgViews * 2)
-    out.push(`Your best post had ${times(top[0].views / all.avgViews)} the usual views: “${top[0].text.slice(0, 70)}${top[0].text.length > 70 ? '…' : ''}”. Worth making more like it.`);
-  const saveRate = all.views > 0 ? all.saves / all.views : 0;
+    out.push(`Your top post got ${times(top[0].views / all.avgViews)} the usual views. Make more like it.`);
   const shareRate = all.views > 0 ? all.shares / all.views : 0;
-  if (all.views > 500 && shareRate >= 0.01) out.push(`People share your posts often (${(shareRate * 100).toFixed(1)}% of views). Shares bring in new viewers, so keep giving them a reason to tag someone.`);
-  else if (all.views > 2000 && shareRate < 0.003) out.push('Few people share your posts. Try asking viewers to tag who they’d bring.');
-  if (all.views > 500 && saveRate >= 0.01) out.push(`Saves are strong (${(saveRate * 100).toFixed(1)}% of views): useful tips and info posts are working.`);
-  return out;
+  const saveRate = all.views > 0 ? all.saves / all.views : 0;
+  if (all.views > 500 && shareRate >= 0.01) out.push(`Shares are strong: ${(shareRate * 100).toFixed(1)}% of views.`);
+  else if (all.views > 2000 && shareRate < 0.003) out.push('Few people share. Ask viewers to tag who they’d bring.');
+  if (all.views > 500 && saveRate >= 0.01) out.push(`Saves are strong: ${(saveRate * 100).toFixed(1)}% of views.`);
+  return out.slice(0, 3);
 }
 
 /** Links each post to the Greenlight card it came from by matching the caption's opening words. */
@@ -242,4 +240,84 @@ export function parseSeries(res) {
     }
   }
   return rows;
+}
+
+// ── Time series for the charts (YouTube Studio style: this period vs. the one before) ──
+export const NETWORK_ORDER = ['instagram', 'facebook', 'tiktok', 'youtube'];
+
+/** Bucket size for a range: hours for 24h, days up to 180 days, weeks for a year, months for 3 years. */
+export const bucketUnit = (days) => (days <= 1 ? 'hour' : days <= 180 ? 'day' : days <= 365 ? 'week' : 'month');
+const UNIT_MS = { hour: 3600000, day: 86400000, week: 7 * 86400000 };
+
+/** Start times (ms) of each bucket from `since` to `until`. Months follow the calendar in park time. */
+export function bucketStarts(since, until, unit) {
+  const a = Date.parse(since), b = Date.parse(until);
+  const out = [];
+  if (unit === 'month') {
+    let d = new Date(a);
+    while (d.getTime() < b) {
+      out.push(d.getTime());
+      const n = new Date(d); n.setUTCMonth(n.getUTCMonth() + 1); d = n;
+    }
+    return out;
+  }
+  for (let t = a; t < b; t += UNIT_MS[unit]) out.push(t);
+  return out;
+}
+
+const indexOf = (starts, t) => {
+  if (t < starts[0]) return -1;
+  let lo = 0, hi = starts.length - 1;
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (starts[mid] <= t) lo = mid; else hi = mid - 1; }
+  return lo;
+};
+
+/** Net new followers per platform per bucket, from each platform's running total. */
+function followerDeltas(series, starts, untilMs) {
+  const out = starts.map(() => ({}));
+  for (const [net, pts] of Object.entries(series ?? {})) {
+    const s = [...pts].sort((x, y) => (x.date < y.date ? -1 : 1));
+    for (let i = 1; i < s.length; i++) {
+      const t = Date.parse(s[i].date);
+      if (t >= untilMs) continue;
+      const k = indexOf(starts, t);
+      if (k < 0) continue;
+      out[k][net] = (out[k][net] ?? 0) + (s[i].value - s[i - 1].value);
+    }
+  }
+  return out;
+}
+
+/**
+ * One row per bucket: this period's numbers, the same slot in the period before, and a per-platform split.
+ * Views are counted on the day a post went out (Metricool gives each post's total, not views per day).
+ */
+export function buildSeries({ posts, prevPosts, followers, since, until, prevSince, days }) {
+  const unit = bucketUnit(days);
+  const starts = bucketStarts(since, until, unit);
+  const shift = Date.parse(since) - Date.parse(prevSince);
+  const blank = () => ({ views: 0, interactions: 0, posts: 0, followers: 0 });
+  const rows = starts.map((t) => ({ t, cur: blank(), prev: blank(), net: Object.fromEntries(NETWORK_ORDER.map((n) => [n, blank()])) }));
+  const untilMs = Date.parse(until);
+  for (const p of posts) {
+    if (!p.date) continue;
+    const k = indexOf(starts, Date.parse(p.date)); if (k < 0 || Date.parse(p.date) >= untilMs) continue;
+    for (const target of [rows[k].cur, rows[k].net[p.network] ?? blank()]) {
+      target.views += p.views ?? 0; target.interactions += p.interactions ?? 0; target.posts += 1;
+    }
+  }
+  for (const p of prevPosts ?? []) {
+    if (!p.date) continue;
+    const t = Date.parse(p.date) + shift;
+    const k = indexOf(starts, t); if (k < 0 || t >= untilMs) continue;
+    rows[k].prev.views += p.views ?? 0; rows[k].prev.interactions += p.interactions ?? 0; rows[k].prev.posts += 1;
+  }
+  const fd = followerDeltas(followers, starts, untilMs);
+  const prevStarts = starts.map((t) => t - shift);
+  const fdPrev = followerDeltas(followers, prevStarts, Date.parse(since));
+  rows.forEach((r, k) => {
+    for (const [net, d] of Object.entries(fd[k])) { r.cur.followers += d; if (r.net[net]) r.net[net].followers += d; }
+    for (const d of Object.values(fdPrev[k])) r.prev.followers += d;
+  });
+  return { unit, rows };
 }
