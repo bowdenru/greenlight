@@ -537,3 +537,59 @@ test('35. anyone signed in can add ideas and turn one into a Request (never furt
   // A Content Manager's normal new item still starts in Editing
   assert.equal((await newItem()).status, 'draft');
 });
+
+const schedule = (user, itemId, at = 'now() + interval \'1 day\'') =>
+  as(user, (c) => c.query(`select schedule_item($1, ${at}, 'instagram,facebook,tiktok,youtube', 'mc-123')`, [itemId]));
+
+test('36. only an approved item can be scheduled; either role can schedule it; people without a role cannot', async () => {
+  await ensureStranger();
+  const item = await newItem();
+  const v = await submit(item.id);
+  await assert.rejects(schedule(U.cm, item.id), /not approved/i);              // still in review
+  await review(v.id, 'approved', U.gm);
+  await assert.rejects(schedule(STRANGER, item.id));
+  await schedule(U.gm, item.id);                                               // an approver can
+  assert.equal(await status(item.id), 'scheduled');
+  const row = await one(admin, 'select scheduled_for, networks, metricool_id from items where id = $1', [item.id]);
+  assert.ok(row.scheduled_for && row.networks.includes('tiktok') && row.metricool_id === 'mc-123');
+  // nobody can set "scheduled" by hand
+  const other = await newItem();
+  await assert.rejects(setStatus(other.id, 'scheduled'));
+});
+
+test('37. a scheduled post is frozen: no new versions or reviews until it is unscheduled', async () => {
+  const item = await newItem();
+  const v = await submit(item.id);
+  await review(v.id, 'approved', U.gm);
+  await schedule(U.cm, item.id);
+  await assert.rejects(submit(item.id), /scheduled/i);
+  await assert.rejects(review(v.id, 'changes_needed', U.agm), /scheduled/i);
+  await as(U.cm, (c) => c.query('select unschedule_item($1)', [item.id]));
+  assert.equal(await status(item.id), 'ready');
+  const row = await one(admin, 'select scheduled_for, metricool_id from items where id = $1', [item.id]);
+  assert.equal(row.scheduled_for, null);
+  assert.equal(row.metricool_id, null);
+  await submit(item.id);                                                       // editable again
+  assert.equal(await status(item.id), 'in_review');
+});
+
+test('38. the background check can mark a scheduled post as posted, but only once its time has come', async () => {
+  const item = await newItem();
+  const v = await submit(item.id);
+  await review(v.id, 'approved', U.gm);
+  await schedule(U.cm, item.id);
+  await assert.rejects(anonCall('select mark_published($1)', [item.id]), /not time/i);
+  await admin.query(`update items set scheduled_for = now() - interval '1 minute' where id = $1`, [item.id]);
+  await anonCall('select mark_published($1)', [item.id]);
+  assert.equal(await status(item.id), 'posted');
+  // it can't be used to post something that was never scheduled
+  const other = await newItem();
+  await assert.rejects(anonCall('select mark_published($1)', [other.id]), /not scheduled/i);
+  // and a scheduled item can also be marked posted by hand (someone posted it early)
+  const third = await newItem();
+  const v3 = await submit(third.id);
+  await review(v3.id, 'approved', U.gm);
+  await schedule(U.cm, third.id);
+  await setStatus(third.id, 'posted');
+  assert.equal(await status(third.id), 'posted');
+});

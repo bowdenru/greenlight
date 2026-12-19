@@ -13,7 +13,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
   const { sb, profile } = await me();
   if (!profile) redirect('/login');
   const [{ data: items }, { data: versions }, { data: reviews }] = await Promise.all([
-    sb.from('items').select('id, title, platforms, post_on, due_on, kind, status, assignee').order('due_on', { ascending: true, nullsFirst: false }),
+    sb.from('items').select('id, title, platforms, post_on, due_on, kind, status, assignee, scheduled_for').order('due_on', { ascending: true, nullsFirst: false }),
     sb.from('versions').select('id, item_id, number'),
     sb.from('reviews').select('version_id, decision, note, created_at').order('created_at', { ascending: false }),
   ]);
