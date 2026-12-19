@@ -2,6 +2,8 @@ import './globals.css';
 import Link from 'next/link';
 import { me } from './lib/supabase';
 import { NavLinks } from './components/NavLinks';
+import { GmViewSwitch } from './components/GmViewSwitch';
+import { setGmView } from './actions';
 
 export const metadata = { title: 'Greenlight · Jellystone Park Zion', description: 'Nothing posts until it has the green light.' };
 
@@ -26,7 +28,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
         <meta name="apple-mobile-web-app-title" content="Greenlight" />
       </head>
-      <body>
+      <body className={profile?.preview ? 'gm-preview' : undefined}>
         <header className="top">
           <div className="top-inner">
             <Link href="/" className="brand" aria-label="Greenlight, back to the board">
@@ -43,6 +45,15 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             )}
           </div>
         </header>
+        {profile?.preview && (
+          <div className="preview-bar" role="status">
+            <span><b>You're seeing Greenlight the way the GM sees it.</b> Buttons are switched off, so nothing can be approved from here.</span>
+            <GmViewSwitch action={setGmView} on={false} label="Back to my view" />
+          </div>
+        )}
+        {profile && !profile.preview && profile.realRole === 'content_manager' && (
+          <div className="preview-offer"><GmViewSwitch action={setGmView} on label="See it as the GM" /></div>
+        )}
         <main>
           {noAccess ? (
             <div className="card" style={{ maxWidth: 520, margin: '40px auto' }}>

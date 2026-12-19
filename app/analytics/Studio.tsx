@@ -31,6 +31,12 @@ export function Delta({ value, suffix }: { value: number | null | undefined; suf
     </span>
   );
 }
+/** For counts that can go below zero (net followers): ▲ 24 more / ▼ 12 fewer than before, no percentages. */
+export function DeltaCount({ now, before, suffix }: { now: number; before: number; suffix: string }) {
+  const diff = Math.round(now - before);
+  if (diff === 0) return <span className="delta flat">● same <span className="muted">{suffix}</span></span>;
+  return <span className={`delta ${diff > 0 ? 'up' : 'down'}`}>{diff > 0 ? '▲' : '▼'} {full(Math.abs(diff))} {diff > 0 ? 'more' : 'fewer'}<span className="muted"> {suffix}</span></span>;
+}
 const pctChange = (now: number, before: number) => (before > 0 ? (now - before) / before : null);
 
 function slotLabel(t: number, unit: string, long = false) {
@@ -203,12 +209,14 @@ export function Overview({ rows, unit, compare, totals, nets, rangeLabel }: {
       <div className="tabs" role="tablist" aria-label="Pick what to chart">
         {METRICS.map((x) => {
           const t = totals[x.key];
-          const d = t.before != null ? (x.key === 'followers' ? (t.before !== 0 ? (t.now - t.before) / Math.abs(t.before) : null) : pctChange(t.now, t.before)) : null;
+          const d = t.before != null ? pctChange(t.now, t.before) : null;
           return (
             <button key={x.key} type="button" role="tab" aria-selected={metric === x.key} className="tab" onClick={() => setMetric(x.key)}>
               <span className="tab-label">{x.label}</span>
               <span className="tab-value">{!t.ok ? '–' : x.key === 'followers' ? signed(t.now) : fmt(t.now)}</span>
-              {compare && t.ok && <Delta value={d} suffix="vs. before" />}
+              {compare && t.ok && (x.key === 'followers' && t.before != null
+                ? <DeltaCount now={t.now} before={t.before} suffix="than before" />
+                : <Delta value={d} suffix="vs. before" />)}
             </button>
           );
         })}
@@ -254,11 +262,11 @@ export function Followers({ nets }: { nets: { key: string; points: { date: strin
             <span className="tile-label"><span className="sw" style={{ background: NET_COLOR[key], borderColor: NET_COLOR[key] }} />{LABEL[key]}</span>
             <span className="tile-value">{full(last)}</span>
             <span className="fol-change">
-              <b className={gained > 0 ? 'up' : gained < 0 ? 'down' : 'flat'}>{gained > 0 ? '▲ ' : gained < 0 ? '▼ ' : ''}{signed(gained)}</b>
+              <b className={gained > 0 ? 'up' : gained < 0 ? 'down' : 'flat'}>{gained > 0 ? '▲ ' : gained < 0 ? '▼ ' : ''}{full(Math.abs(gained))}</b>
               {' '}<Delta value={first > 0 ? gained / first : null} />
               <span className="muted"> in this range</span>
             </span>
-            {before != null && <span className="muted fol-prev">Period before: {signed(before)} <Delta value={before !== 0 ? (gained - before) / Math.abs(before) : null} suffix="pace" /></span>}
+            {before != null && <span className="muted fol-prev">Period before: {signed(before)} · <DeltaCount now={gained} before={before} suffix="than before" /></span>}
             <LineChart height={170} domain="fit" times={times} unit={unit} label={`${LABEL[key]} followers over time`}
               lines={[{ key, name: LABEL[key], color: NET_COLOR[key], values: points.map((p) => p.value) }]}
               tip={(i) => {

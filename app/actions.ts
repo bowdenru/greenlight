@@ -1,5 +1,6 @@
 'use server';
 import { redirect } from 'next/navigation';
+import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { userClient, me, CHECKS } from './lib/supabase';
 import { friendly } from './lib/friendly.mjs';
@@ -295,7 +296,7 @@ export async function scheduleInMetricool(form: FormData) {
   if (!date || !time) back(`/items/${id}`, 'Pick a date and time.');
   if (!networks.length) back(`/items/${id}`, 'Pick at least one place to post.');
   const { sb, profile } = await me();
-  if (profile?.role !== 'content_manager') back(`/items/${id}`, 'Only the Content Manager schedules posts. Suggest a day instead.');
+  if (profile?.realRole !== 'content_manager' || profile.preview) back(`/items/${id}`, 'Only the Content Manager schedules posts. Suggest a day instead.');
   const { data: item } = await sb.from('items').select('id, title, status').eq('id', id).single();
   if (!item || !['approved', 'ready'].includes(item.status)) back(`/items/${id}`, 'Only an approved post can be scheduled.');
   const { data: v } = await sb.from('versions').select('caption, media_url').eq('item_id', id).order('number', { ascending: false }).limit(1).single();
@@ -344,4 +345,15 @@ function parkTime(date: string, time: string) {
     year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(guess).map((x) => [x.type, x.value]));
   const shown = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute);
   return new Date(guess.getTime() + (guess.getTime() - shown));
+}
+
+/** Content Manager only: look at Greenlight the way the GM sees it (pages only; nothing can be approved). */
+export async function setGmView(form: FormData) {
+  const { profile } = await me();
+  const on = form.get('on') === '1' && profile?.realRole === 'content_manager';
+  const store = await cookies();
+  if (on) store.set('gl_view', 'gm', { path: '/', httpOnly: true, sameSite: 'lax', secure: true, maxAge: 60 * 60 * 8 });
+  else store.delete('gl_view');
+  const back = String(form.get('back') || '/');
+  redirect(back.startsWith('/') && !back.startsWith('//') ? back : '/');
 }
