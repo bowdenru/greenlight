@@ -5,8 +5,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 const TZ = 'America/Denver';
-// Fixed order, validated for colour-blind separation on the paper background (see the dataviz notes in DECISIONS.md).
-export const NET_COLOR: Record<string, string> = { instagram: '#257de0', facebook: '#f47230', tiktok: '#00b894', youtube: '#f2a600' };
+import { NET_COLOR as COLORS } from '../lib/analytics.mjs';
+// Fixed order, validated for colour-blind separation on the paper background (see DECISIONS.md).
+const NET_COLOR: Record<string, string> = COLORS;
 const LABEL: Record<string, string> = { instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', youtube: 'YouTube' };
 const NETS = ['instagram', 'facebook', 'tiktok', 'youtube'];
 const CUR = '#2f6b45', PREV = '#8e978b';
@@ -277,7 +278,7 @@ export function Followers({ nets }: { nets: { key: string; points: { date: strin
 
 type Group = { key: string; posts: number; views: number; interactions: number; avgViews: number; engagement: number | null };
 /** Bars with a hover/tap card showing the full numbers behind each bar. */
-export function HoverBars({ groups, label, color }: { groups: Group[]; label: string; color?: (key: string) => string | undefined }) {
+export function HoverBars({ groups, label, colors }: { groups: Group[]; label: string; colors?: Record<string, string> }) {
   const [on, setOn] = useState<string | null>(null);
   const max = Math.max(1, ...groups.map((g) => g.avgViews));
   const best = useMemo(() => groups.reduce((a, g) => (g.posts && g.avgViews > (a?.avgViews ?? -1) ? g : a), null as Group | null), [groups]);
@@ -287,7 +288,7 @@ export function HoverBars({ groups, label, color }: { groups: Group[]; label: st
         <div key={g.key} role="listitem" tabIndex={0} className={`bar-row ${best?.key === g.key ? 'best' : ''} ${on === g.key ? 'on' : ''}`}
           onPointerEnter={() => setOn(g.key)} onPointerDown={() => setOn(g.key)} onFocus={() => setOn(g.key)} onBlur={() => setOn(null)}>
           <span className="bar-key">{g.key}</span>
-          <span className="bar-track"><span className="bar-fill" style={{ width: `${(g.avgViews / max) * 100}%`, background: color?.(g.key) }} /></span>
+          <span className="bar-track"><span className="bar-fill" style={{ width: `${(g.avgViews / max) * 100}%`, background: colors?.[g.key] }} /></span>
           <span className="bar-val">{g.posts ? `${fmt(g.avgViews)} avg` : <span className="muted">no posts</span>}</span>
           {on === g.key && (
             <span className="bar-tip" role="status">

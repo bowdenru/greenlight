@@ -244,6 +244,8 @@ export function parseSeries(res) {
 
 // ── Time series for the charts (YouTube Studio style: this period vs. the one before) ──
 export const NETWORK_ORDER = ['instagram', 'facebook', 'tiktok', 'youtube'];
+/** Fixed platform colours, checked for colour-blind separation on the paper background. */
+export const NET_COLOR = { instagram: '#257de0', facebook: '#f47230', tiktok: '#00b894', youtube: '#f2a600' };
 
 /** Bucket size for a range: hours for 24h, days up to 180 days, weeks for a year, months for 3 years. */
 export const bucketUnit = (days) => (days <= 1 ? 'hour' : days <= 180 ? 'day' : days <= 365 ? 'week' : 'month');

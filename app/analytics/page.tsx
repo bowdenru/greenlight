@@ -3,10 +3,10 @@ import { me } from '../lib/supabase';
 import { metricoolReady, fetchPosts, fetchFollowers, type Post } from '../lib/metricool';
 import {
   RANGES, NETWORK_LABEL, rangeDates, between, totals, change, byNetwork, byKind, byWeekday, byDayPart, ranked, insights,
-  matchCards, fmtN, buildSeries, NETWORK_ORDER,
+  matchCards, fmtN, buildSeries, NETWORK_ORDER, NET_COLOR,
 } from '../lib/analytics.mjs';
 import { PostTable } from './PostTable';
-import { Overview, Followers, HoverBars, Delta, NET_COLOR, type SeriesRow } from './Studio';
+import { Overview, Followers, HoverBars, Delta, type SeriesRow } from './Studio';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -128,7 +128,7 @@ export default async function Analytics({ searchParams }: { searchParams: Promis
       <section className="panel">
         <h2 style={{ marginTop: 0 }}>By platform</h2>
         <HoverBars groups={(byNetwork(posts) as Group[]).map((g) => ({ ...g, key: NETWORK_LABEL[g.key] }))} label="Average views per post by platform"
-          color={(k) => NET_COLOR[Object.keys(NETWORK_LABEL).find((n) => NETWORK_LABEL[n] === k) ?? '']} />
+          colors={Object.fromEntries(Object.entries(NETWORK_LABEL).map(([n, l]) => [l, NET_COLOR[n]]))} />
         <div className="scroll" style={{ marginTop: 14 }}><table>
           <thead><tr><th>Platform</th><th>Posts</th><th>Views</th><th>Views per post</th><th>Likes, comments, shares, saves</th><th>Engagement</th></tr></thead>
           <tbody>{(byNetwork(posts) as Group[]).map((g) => {
