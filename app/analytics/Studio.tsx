@@ -14,7 +14,7 @@ const CUR = '#2f6b45', PREV = '#8e978b';
 
 const fmt = (n: number) => {
   const a = Math.abs(n), s = n < 0 ? '-' : '';
-  return s + (a >= 1e6 ? `${(a / 1e6).toFixed(1)}M` : a >= 1e4 ? `${Math.round(a / 1e3)}K` : a >= 1e3 ? `${(a / 1e3).toFixed(1)}K` : String(Math.round(a)));
+  return s + (a >= 1e6 ? `${(a / 1e6).toFixed(1)}M` : a >= 1e4 ? `${a % 1e3 === 0 || a >= 1e5 ? Math.round(a / 1e3) : (a / 1e3).toFixed(1)}K` : a >= 1e3 ? `${(a / 1e3).toFixed(1)}K` : String(Math.round(a)));
 };
 const full = (n: number) => Math.round(n).toLocaleString('en-US');
 const signed = (n: number) => `${n > 0 ? '+' : ''}${full(n)}`;
@@ -248,8 +248,18 @@ export function Overview({ rows, unit, compare, totals, nets, rangeLabel }: {
 
 /** One card per platform: follower count now, change in the range with ▲▼, and a chart you can scrub. */
 export function Followers({ nets }: { nets: { key: string; points: { date: string; value: number }[]; before: number | null }[] }) {
+  // Full scale (from zero) by default so small changes look small; Zoom in to see day-to-day wiggles.
+  const [zoom, setZoom] = useState(false);
   if (!nets.length) return <p className="muted">No follower numbers for this range.</p>;
   return (
+    <>
+    <div className="chart-head" style={{ padding: '0 0 10px' }}>
+      <span className="muted">{zoom ? 'Zoomed in: small changes look big. The numbers are exact either way.' : 'Full scale from zero, so the lines show the true size of each change.'}</span>
+      <span className="seg" role="group" aria-label="Chart scale">
+        <button type="button" aria-pressed={!zoom} onClick={() => setZoom(false)}>Full scale</button>
+        <button type="button" aria-pressed={zoom} onClick={() => setZoom(true)}>Zoom in</button>
+      </span>
+    </div>
     <div className="fol-grid">
       {nets.map(({ key, points, before }) => {
         const first = points[0].value, last = points[points.length - 1].value;
@@ -267,7 +277,7 @@ export function Followers({ nets }: { nets: { key: string; points: { date: strin
               <span className="muted"> in this range</span>
             </span>
             {before != null && <span className="muted fol-prev">Period before: {signed(before)} · <DeltaCount now={gained} before={before} suffix="than before" /></span>}
-            <LineChart height={170} domain="fit" times={times} unit={unit} label={`${LABEL[key]} followers over time`}
+            <LineChart height={170} domain={zoom ? 'fit' : undefined} times={times} unit={unit} label={`${LABEL[key]} followers over time`}
               lines={[{ key, name: LABEL[key], color: NET_COLOR[key], values: points.map((p) => p.value) }]}
               tip={(i) => {
                 const prev = i > 0 ? points[i].value - points[i - 1].value : 0;
@@ -281,6 +291,7 @@ export function Followers({ nets }: { nets: { key: string; points: { date: strin
         );
       })}
     </div>
+    </>
   );
 }
 
