@@ -435,3 +435,48 @@ a.button.secondary { background: var(--paper); color: var(--ink); border: 1px so
 .posts-table .post-cell { min-width: 260px; }
 button.sort { background: none; color: inherit; padding: 0; font-weight: 700; font-size: 14px; }
 pre.raw { white-space: pre-wrap; font-size: 12px; max-height: 480px; overflow: auto; background: #fff; padding: 10px; border-radius: 8px; }
+
+/* Analytics, YouTube Studio style */
+.delta { font-size: 13px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.delta.up, .up { color: var(--juniper); } .delta.down, .down { color: var(--oxide); } .delta.flat, .flat { color: var(--muted); }
+.delta .muted { font-weight: 500; }
+.studio { padding: 0; overflow: hidden; }
+.tabs { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--line); }
+.tab { background: none; color: var(--ink); border: 0; border-right: 1px solid var(--line); border-radius: 0; padding: 14px 16px 12px; text-align: left; display: flex; flex-direction: column; gap: 2px; cursor: pointer; font: inherit; border-bottom: 3px solid transparent; }
+.tab:last-child { border-right: 0; }
+.tab[aria-selected="true"] { background: #fff; border-bottom-color: var(--juniper); }
+.tab:hover { background: #fff; }
+.tab-label { font-size: 13px; color: var(--muted); font-weight: 600; }
+.tab-value { font-size: 26px; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; }
+@media (max-width: 700px) { .tabs { grid-template-columns: 1fr 1fr; } .tab:nth-child(2) { border-right: 0; } .tab:nth-child(-n+2) { border-bottom-color: var(--line); } .tab[aria-selected="true"] { border-bottom-color: var(--juniper); } .tab-value { font-size: 22px; } }
+.chart-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 16px 0; font-size: 13.5px; }
+.studio .chart, .studio .legend, .studio .fold { margin-left: 16px; margin-right: 16px; }
+.studio .fold { margin-bottom: 14px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { background: var(--paper); color: var(--ink); border: 0; border-radius: 0; padding: 6px 12px; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--juniper); color: #fff; }
+.chart { position: relative; margin-top: 8px; }
+.chart svg { display: block; touch-action: pan-y; cursor: crosshair; }
+.chart svg:focus-visible { outline: 3px solid var(--sky); }
+.chart .grid { stroke: #e3e6de; stroke-width: 1; }
+.chart .axis { fill: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.chart .crosshair { stroke: var(--ink); stroke-width: 1; stroke-dasharray: 3 3; opacity: .5; }
+.tip { position: absolute; top: 4px; pointer-events: none; background: #fff; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 14px rgba(0,0,0,.12); padding: 8px 10px; font-size: 13px; display: flex; flex-direction: column; gap: 3px; min-width: 170px; z-index: 2; }
+.tip-row { display: flex; align-items: center; gap: 6px; }
+.tip-name { color: var(--muted); flex: 1; }
+.tip-val { font-variant-numeric: tabular-nums; }
+.sw { display: inline-block; width: 12px; height: 3px; border-radius: 2px; border-top: 3px solid; margin-right: 6px; vertical-align: middle; }
+.sw.dashed { border-top-style: dashed; height: 0; }
+.legend { list-style: none; padding: 0; margin: 6px 0 10px; display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+.working h2 { margin: 0 0 6px; font-size: 17px; }
+.working .insights { gap: 2px; }
+.fol-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.fol-card { background: #fff; border: 1px solid var(--line); border-radius: var(--r-panel); padding: 12px 14px 6px; display: flex; flex-direction: column; gap: 2px; }
+.fol-change { font-size: 13.5px; }
+.fol-prev { font-size: 12.5px; }
+.rank { font-weight: 700; color: var(--muted); width: 16px; flex: none; text-align: right; padding-top: 2px; }
+.mini-stats { font-size: 13.5px; }
+.bar-row { position: relative; cursor: default; border-radius: 6px; }
+.bar-row.on { background: #fff; }
+.bar-tip { grid-column: 1 / -1; font-size: 13px; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+td .delta { font-size: 12px; margin-left: 4px; }

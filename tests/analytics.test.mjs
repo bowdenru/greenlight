@@ -51,6 +51,8 @@ test('totals, comparisons and plain-language findings', () => {
   const found = insights(posts);
   assert.ok(found.some((s) => /TikTok gets the most views per post/.test(s)), found.join('\n'));
   assert.ok(found.some((s) => /Videos average/.test(s)), found.join('\n'));
+  assert.ok(found.length <= 3, 'at most three short findings');
+  assert.ok(found.every((s) => s.length <= 70), found.join('\n'));
   assert.equal(insights([posts[0]]).length, 0);                     // not enough to go on
   assert.equal(byWeekday(posts).length, 7);
   assert.equal(between(posts, '2026-12-10T00:00:00Z', '2026-12-31T00:00:00Z').length, 4);
@@ -88,4 +90,24 @@ test('real Metricool shapes (Dec 2026): Madrid times, Facebook photos and reels,
   assert.equal(yt.kind, 'Short'); assert.equal(yt.url, 'https://www.youtube.com/watch?v=e');
   assert.equal(toDate('not a date'), null);
   assert.deepEqual(parseSeries([['garbage', 5]]), []);
+});
+
+import { buildSeries, bucketUnit, bucketStarts } from '../app/lib/analytics.mjs';
+test('chart series: buckets, the period before lined up underneath, and follower gains', () => {
+  assert.equal(bucketUnit(1), 'hour'); assert.equal(bucketUnit(30), 'day'); assert.equal(bucketUnit(365), 'week'); assert.equal(bucketUnit(1095), 'month');
+  assert.equal(bucketStarts('2026-12-01T07:00:00Z', '2026-12-08T07:00:00Z', 'day').length, 7);
+  const mk = (iso, views, network = 'instagram') => ({ date: iso, views, interactions: 1, network });
+  const s = buildSeries({
+    posts: [mk('2026-12-02T18:00:00Z', 100), mk('2026-12-02T19:00:00Z', 50, 'tiktok'), mk('2026-12-07T18:00:00Z', 30)],
+    prevPosts: [mk('2026-11-25T18:00:00Z', 40)],
+    followers: { instagram: [{ date: '2026-11-24T11:00:00Z', value: 990 }, { date: '2026-11-26T11:00:00Z', value: 1000 }, { date: '2026-12-01T11:00:00Z', value: 1000 }, { date: '2026-12-03T11:00:00Z', value: 1012 }] },
+    since: '2026-12-01T07:00:00Z', until: '2026-12-08T07:00:00Z', prevSince: '2026-11-24T07:00:00Z', days: 7,
+  });
+  assert.equal(s.unit, 'day'); assert.equal(s.rows.length, 7);
+  assert.equal(s.rows[1].cur.views, 150); assert.equal(s.rows[1].cur.posts, 2);
+  assert.equal(s.rows[1].net.tiktok.views, 50);
+  assert.equal(s.rows[1].prev.views, 40);                   // Nov 25 lines up with Dec 2
+  assert.equal(s.rows[6].cur.views, 30);
+  assert.equal(s.rows[2].cur.followers, 12);                // gained by Dec 3
+  assert.equal(s.rows[2].prev.followers, 10);               // gained by Nov 26, which lines up with Dec 3
 });
