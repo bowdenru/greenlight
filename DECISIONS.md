@@ -67,3 +67,11 @@
 **Why:** With a GM login of his own, Russell could approve his own posts. That would get around the one rule.
 
 **Revisit if:** Russell needs to act as an Approver. In that case Emily should add him on the Team page, and he still can't approve his own submissions.
+
+## 2026-12-19: Brand rules built in, as advice
+
+**Decision:** Captions are checked against the Warner Bros. naming rules from the park's brand folder: full names, ™ on first use and never on a possessive, never plural. Restricted words are flagged too. The check shows warnings and doesn't block. The brand checklist and the Approver stay the gate.
+
+**Why:** Russell wants every AI and every person using Greenlight to follow the brand. A hard block on a word pattern would refuse legitimate captions, such as "ask our park ranger".
+
+**Open question:** The 2027 standards put the legal line on every post. In November Emily said social captions don't need it. The legal line is shown in the caption box, and Emily decides.
