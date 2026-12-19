@@ -42,10 +42,10 @@ export function windows(from, to, size = 90) {
   return out;
 }
 
-/** "+07:00"-style offset of park time on a given day (daylight saving included). */
-export function parkOffset(day) {
+/** "+07:00"-style offset of a time zone (park time by default) on a given day, daylight saving included. */
+export function parkOffset(day, tz = TZ) {
   const d = new Date(day + 'T12:00:00Z');
-  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: TZ, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
     .formatToParts(d).map((x) => [x.type, x.value]));
   const mins = (Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute) - d.getTime()) / 60000;
   const sign = mins < 0 ? '-' : '+';
@@ -71,36 +71,38 @@ function str(o, keys) {
   return '';
 }
 
-/** A date from Metricool: "2026-12-19T10:11:00" with a timezone, an ISO string, or epoch seconds/ms. */
+/** A date from Metricool: "2026-12-19T10:11:00" with its time zone (often Europe/Madrid), an ISO string, or epoch seconds/ms. */
 export function toDate(v, tz) {
   if (v == null) return null;
   if (typeof v === 'object') return toDate(v.dateTime ?? v.date ?? v.value, v.timezone ?? tz);
   if (isNum(v)) return new Date(v < 1e12 ? v * 1000 : v);
   if (typeof v !== 'string') return null;
   if (/^\d{8}$/.test(v)) v = `${v.slice(0, 4)}-${v.slice(4, 6)}-${v.slice(6, 8)}T12:00:00`;
-  if (/[zZ]$|[+-]\d\d:?\d\d$/.test(v)) { const d = new Date(v); return Number.isNaN(+d) ? null : d; }
-  // No offset: Metricool means the brand's own time zone (park time unless told otherwise).
+  if (/^\d{10,13}$/.test(v)) return toDate(Number(v));
+  const ok = (d) => (Number.isNaN(+d) ? null : d);
+  if (/[zZ]$|[+-]\d\d:?\d\d$/.test(v)) return ok(new Date(v.replace(/([+-]\d\d)(\d\d)$/, '$1:$2')));
+  // No offset: the time is in the zone Metricool names, or park time if it names none.
   const local = v.length <= 10 ? `${v}T12:00:00` : v;
-  if ((tz ?? TZ) === 'UTC') return new Date(local + 'Z');
-  const day = local.slice(0, 10);
-  const d = new Date(local + parkOffset(day));
-  return Number.isNaN(+d) ? null : d;
+  const zone = tz ?? TZ;
+  if (zone === 'UTC') return ok(new Date(local + 'Z'));
+  try { return ok(new Date(local + parkOffset(local.slice(0, 10), zone))); } catch { return null; }
 }
 
 const KIND = { reels: 'Reel', posts: 'Post', videos: 'Video' };
 
 /** One post in one simple shape, whatever network it came from. */
 export function normalizePost(raw, network, source = 'posts') {
-  const likes = num(raw, ['likes', 'likeCount', 'like_count', 'reactions', 'post_video_likes_by_reaction_type', 'favorites']);
+  const likes = num(raw, ['likes', 'likeCount', 'like_count', 'reactions', 'postVideoReactions', 'post_video_likes_by_reaction_type', 'favorites']);
   const comments = num(raw, ['comments', 'commentCount', 'comment_count', 'replies']);
   const shares = num(raw, ['shares', 'shareCount', 'share_count', 'reposts']);
   const saves = num(raw, ['saved', 'saves', 'saveCount']);
-  const reach = num(raw, ['reach', 'impressionsUnique', 'post_impressions_unique', 'impressionsunique', 'uniqueViews']);
+  const reach = num(raw, ['reach', 'impressionsUnique', 'postImpressionsUnique', 'post_impressions_unique', 'impressionsunique', 'uniqueViews']);
   const impressions = num(raw, ['impressions', 'impressionsTotal', 'impressionCount']);
-  const views = num(raw, ['videoViews', 'videoviews', 'views', 'viewCount', 'view_count', 'plays', 'playCount', 'blue_reels_play_count', 'videoViewsTotal'])
-    ?? impressions ?? reach;
+  // Photos report 0 video views; for them "views" means how many times they were seen.
+  const played = num(raw, ['views', 'viewCount', 'view_count', 'blueReelsPlayCount', 'blue_reels_play_count', 'plays', 'playCount', 'videoViews', 'videoviews', 'videoViewsTotal']);
+  const views = played ? played : (impressions ?? reach ?? played);
   const sum = (likes ?? 0) + (comments ?? 0) + (shares ?? 0) + (saves ?? 0);
-  const interactions = num(raw, ['interactions', 'totalInteractions', 'post_video_social_actions']) ?? sum;
+  const interactions = num(raw, ['interactions', 'totalInteractions']) ?? sum;
   let kind = KIND[source] ?? 'Post';
   if (network === 'youtube') kind = /short/i.test(String(raw?.type ?? raw?.videoType ?? '')) || raw?.isShort ? 'Short' : 'Video';
   if (network === 'tiktok') kind = 'Video';
@@ -110,8 +112,8 @@ export function normalizePost(raw, network, source = 'posts') {
   const date = toDate(raw?.publishedAt ?? raw?.published ?? raw?.created ?? raw?.publicationDate ?? raw?.date ?? raw?.createTime ?? raw?.created_time ?? raw?.timestamp ?? raw?.datePublished);
   return {
     network, kind,
-    id: String(raw?.postId ?? raw?.id ?? raw?.videoId ?? raw?.mediaId ?? raw?.url ?? ''),
-    url: str(raw, ['url', 'permalink', 'link', 'shareUrl', 'share_url', 'postUrl', 'publicUrl']),
+    id: String(raw?.postId ?? raw?.reelId ?? raw?.id ?? raw?.videoId ?? raw?.mediaId ?? raw?.url ?? ''),
+    url: str(raw, ['url', 'permalink', 'reelUrl', 'watchUrl', 'link', 'shareUrl', 'share_url', 'postUrl', 'publicUrl']),
     text: str(raw, ['content', 'text', 'caption', 'message', 'title', 'description', 'videoDescription']),
     thumb: str(raw, ['imageUrl', 'thumbnailUrl', 'thumbnail', 'picture', 'image', 'coverImageUrl', 'cover_image_url', 'full_picture']),
     date: date ? date.toISOString() : null,
@@ -230,7 +232,7 @@ export function seriesSummary(points) {
 /** Metricool timelines come as {data:[{values:[{dateTime,value}]}]} or as [[time, value], ...]. */
 export function parseSeries(res) {
   const rows = [];
-  const push = (d, v) => { const date = toDate(d); const value = typeof v === 'string' ? Number(v) : v; if (date && isNum(value)) rows.push({ date: date.toISOString(), value }); };
+  const push = (d, v) => { const date = toDate(d); const value = typeof v === 'string' ? Number(v) : v; if (date && !Number.isNaN(+date) && isNum(value)) rows.push({ date: date.toISOString(), value }); };
   const data = res?.data ?? res;
   if (Array.isArray(data)) {
     for (const row of data) {

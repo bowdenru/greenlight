@@ -118,7 +118,9 @@ export async function fetchFollowers(from: string, to: string) {
     }),
     (async () => {
       try {
-        out.youtube = parseSeries(await read(`/stats/timeline/yttotalSubscribers?start=${from.replace(/-/g, '')}&end=${to.replace(/-/g, '')}&timezone=${tz}`));
+        const res = await read(`/stats/timeline/yttotalSubscribers?start=${from.replace(/-/g, '')}&end=${to.replace(/-/g, '')}&timezone=${tz}`);
+        out.youtube = parseSeries(res);
+        if (!out.youtube.length) problems.push(`youtube subscribers: no numbers (${JSON.stringify(res).slice(0, 160)})`);
       } catch (e) { problems.push(`youtube subscribers: ${(e as Error).message}`); }
     })(),
   ]);

@@ -622,3 +622,20 @@ test('40. when the Content Manager sends something in, Approvers get a "waiting 
   const rows = await pending();
   assert.ok(rows.length > 0 && rows.every((r) => /^Waiting on you:/.test(r.line)));
 });
+
+test('41. someone with emails turned off never gets a summary line, but can still sign in and approve', async () => {
+  await admin.query('delete from alert_queue');
+  await admin.query(`update profiles set emails_off = true where id = $1`, [U.agm]);
+  try {
+    const item = await newItem();
+    const v = await submit(item.id);
+    const rows = await pending();
+    assert.ok(rows.length > 0);
+    assert.ok(!rows.some((r) => r.recipient === 'agm@demo.test'));
+    await review(v.id, 'approved', U.agm);                     // still a working Approver
+    assert.equal(await status(item.id), 'approved');
+    await assert.rejects(as(U.agm, (c) => c.query(`update profiles set emails_off = false where id = $1`, [U.agm])));   // not from the app
+  } finally {
+    await admin.query(`update profiles set emails_off = false where id = $1`, [U.agm]);
+  }
+});
