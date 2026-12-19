@@ -70,3 +70,22 @@ test('follower timelines in either Metricool format', () => {
   assert.equal(seriesSummary(b).end, 512);
   assert.equal(seriesSummary([]), null);
 });
+
+test('real Metricool shapes (Dec 2026): Madrid times, Facebook photos and reels, TikTok and YouTube', () => {
+  // Instagram reports in Madrid time: 22:02 in Madrid is 2:02 PM in the park.
+  const ig = normalizePost({ postId: 'a', type: 'FEED_IMAGE', publishedAt: { dateTime: '2026-12-18T22:02:21', timezone: 'Europe/Madrid' }, url: 'https://www.instagram.com/p/x/',
+    content: 'Winter sun', likes: 2, comments: 0, shares: 0, interactions: 2, reach: 361, saved: 0, impressionsTotal: 507, views: 507 }, 'instagram', 'posts');
+  assert.equal(ig.date, '2026-12-18T21:02:21.000Z'); assert.equal(ig.views, 507);
+  const fb = normalizePost({ postId: 'b', created: { dateTime: '2026-12-18T22:01:56', timezone: 'Europe/Madrid' }, link: 'https://facebook.com/p', text: 'Winter sun', type: 'photo',
+    shares: 0, comments: 0, reactions: 1, impressions: 113, impressionsUnique: 71, videoViews: 0 }, 'facebook', 'posts');
+  assert.equal(fb.views, 113); assert.equal(fb.likes, 1); assert.equal(fb.reach, 71);
+  const reel = normalizePost({ reelId: 'c', created: { dateTime: '2026-12-17T16:55:04', timezone: 'Europe/Madrid' }, reelUrl: 'https://www.facebook.com/reel/1/', description: 'Slides',
+    blueReelsPlayCount: 221, postImpressionsUnique: 0, postVideoReactions: 0 }, 'facebook', 'reels');
+  assert.equal(reel.views, 221); assert.equal(reel.url, 'https://www.facebook.com/reel/1/'); assert.equal(reel.kind, 'Reel');
+  const tt = normalizePost({ videoId: 'd', createTime: '2026-12-09T18:14:56+0100', shareUrl: 'https://tiktok.com/v', videoDescription: 'Christmas', likeCount: 7, commentCount: 0, shareCount: 1, viewCount: 219 }, 'tiktok', 'videos');
+  assert.equal(tt.date, '2026-12-09T17:14:56.000Z'); assert.equal(tt.views, 219); assert.equal(tt.interactions, 8);
+  const yt = normalizePost({ videoId: 'e', watchUrl: 'https://www.youtube.com/watch?v=e', title: '12 Days', publishedAt: { dateTime: '2026-12-09T18:15:32', timezone: 'Europe/Madrid' }, views: 361, likes: 0, videoType: 'SHORT' }, 'youtube', 'videos');
+  assert.equal(yt.kind, 'Short'); assert.equal(yt.url, 'https://www.youtube.com/watch?v=e');
+  assert.equal(toDate('not a date'), null);
+  assert.deepEqual(parseSeries([['garbage', 5]]), []);
+});
