@@ -2,9 +2,10 @@ import { Flash } from '../../components/Flash';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { me, CHECKS, KIND_LABEL } from '../../lib/supabase';
-import { submitVersion, reviewVersion, updateItem, stepAction, scheduleInMetricool, unscheduleFromMetricool } from '../../actions';
+import { submitVersion, reviewVersion, updateItem, stepAction, scheduleInMetricool, unscheduleFromMetricool, suggestPost } from '../../actions';
 import { CopyButton } from '../../components/CopyButton';
-import { NETWORKS, metricoolReady } from '../../lib/metricool';
+import { NETWORKS, metricoolReady, fetchPosts } from '../../lib/metricool';
+import { matchCards, fmtN, NETWORK_LABEL } from '../../lib/analytics.mjs';
 import { nextStep, STAGES, stageOf } from '../../lib/nextstep.mjs';
 import { SubmitButton } from '../../components/SubmitButton';
 import { Review } from '../../components/Review';
@@ -67,9 +68,46 @@ export default async function Item({ params, searchParams }: {
   const mcReady = metricoolReady();
   const stage = stageOf(item.status);
   const sentBack = item.status === 'changes_needed' && latest ? reviews.find((r) => r.version_id === latest.id && r.decision === 'changes_needed') : null;
-  const turnText = step.turn === 'editor' ? (item.assignee ? `Waiting on ${name(item.assignee).split(' (')[0]}` : 'Waiting on an editor')
+  const approvedState = ['approved', 'ready'].includes(item.status);
+  const turnText = approvedState && profile?.role !== 'content_manager' ? 'Waiting on the Content Manager'
+    : step.turn === 'editor' ? (item.assignee ? `Waiting on ${name(item.assignee).split(' (')[0]}` : 'Waiting on an editor')
     : step.turn === 'approver' ? 'Waiting on Emily or Scott' : step.turn === 'anyone' ? 'Anyone can do this' : '';
   const fmtDay = (d: string, long = false) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', long ? { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' } : { month: 'short', day: 'numeric', timeZone: 'UTC' });
+
+  const hhmm = (item.post_time as string | null)?.slice(0, 5) ?? '';
+  const fmtTime = (t: string) => new Date(`2000-01-01T${t}:00Z`).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
+  const suggestion = item.post_on ? `${fmtDay(item.post_on, true)}${hhmm ? ` at ${fmtTime(hhmm)}` : ''}` : '';
+  const suggestFields = (
+    <div className="two-col">
+      <div><label htmlFor="suggest_day">Suggested day (optional)</label><input id="suggest_day" name="suggest_day" type="date" min={today} defaultValue={item.post_on ?? ''} /></div>
+      <div><label htmlFor="suggest_time">Time (optional)</label><input id="suggest_time" name="suggest_time" type="time" defaultValue={hhmm} /></div>
+    </div>
+  );
+  const selfCard = (
+    <div className="pub-card">
+      <h3>Post it yourself</h3>
+      <p className="muted">For trending sounds or Edits effects. Post from the Instagram or Edits app, then come back and tap the last button.</p>
+      <ol className="self-steps">
+        <li>{downloadUrl ? <a className="button secondary wide" href={downloadUrl} target="_blank" rel="noreferrer" download>Download the video</a> : <span className="muted">No video attached.</span>}</li>
+        <li><CopyButton text={latest?.caption ?? ''} /></li>
+        <li>Post it in Instagram or Edits with your sound.</li>
+        <li><form action={stepAction}><input type="hidden" name="item_id" value={item.id} /><input type="hidden" name="to" value="posted" />
+          <SubmitButton className="wide" pendingText="Saving…">It’s posted</SubmitButton></form></li>
+      </ol>
+    </div>
+  );
+
+  // Once it's out: how it's doing on each platform (matched to this card by its caption).
+  type Result = { network: string; kind: string; url: string; views: number | null; likes: number | null; comments: number | null; shares: number | null; saves: number | null; card?: { id: number } };
+  let results: Result[] | null = null;
+  if (['posted', 'archived'].includes(item.status) && mcReady && latest?.caption) {
+    const out = (item.posted_at ?? item.scheduled_for ?? item.updated_at) as string;
+    const from = new Date(new Date(out).getTime() - 2 * 86400000).toLocaleDateString('en-CA', { timeZone: 'America/Denver' });
+    try {
+      const { posts } = await fetchPosts(from, today);
+      results = (matchCards(posts, [{ id: item.id, title: item.title, caption: latest.caption }]) as Result[]).filter((p) => p.card?.id === item.id);
+    } catch { results = null; }
+  }
 
   const uploadForm = (
     <form action={submitVersion} className="step-form">
@@ -125,6 +163,8 @@ export default async function Item({ params, searchParams }: {
             <input type="hidden" name="version_id" value={latest.id} />
             <label htmlFor="note">Note (needed if you send it back)</label>
             <textarea id="note" name="note" rows={2} placeholder="What to change, or a quick “looks great”" />
+            {failed.length === 0 && suggestFields}
+            {failed.length === 0 && <p className="muted" style={{ margin: '0 0 10px' }}>If you approve, the Content Manager schedules it. A suggested day is filled in for them.</p>}
             <div className="two-buttons">
               {failed.length === 0 && <SubmitButton name="decision" value="approved" className="big" pendingText="Saving…">Approve</SubmitButton>}
               <SubmitButton name="decision" value="changes_needed" className="warn big" pendingText="Saving…">Send back</SubmitButton>
@@ -136,10 +176,11 @@ export default async function Item({ params, searchParams }: {
             <form action={scheduleInMetricool} className="pub-card">
               <h3>Schedule with Metricool</h3>
               <p className="muted">Goes out on its own at the time you pick. Best for most posts.</p>
+              {suggestion && <p className="suggested">Suggested: <b>{suggestion}</b></p>}
               <input type="hidden" name="item_id" value={item.id} />
               <div className="two-col">
                 <div><label htmlFor="date">Day</label><input id="date" name="date" type="date" min={today} defaultValue={item.post_on ?? ''} required /></div>
-                <div><label htmlFor="time">Time</label><input id="time" name="time" type="time" defaultValue="17:00" required /></div>
+                <div><label htmlFor="time">Time</label><input id="time" name="time" type="time" defaultValue={hhmm || '17:00'} required /></div>
               </div>
               <fieldset className="nets"><legend>Post to</legend>
                 {NETWORKS.map(([k, label]) => (
@@ -150,17 +191,19 @@ export default async function Item({ params, searchParams }: {
               {!mcReady && <p className="error" style={{ margin: '8px 0' }}>Metricool isn’t connected yet, so this button won’t work until the token is added.</p>}
               <SubmitButton className="wide big" pendingText="Sending to Metricool…">Schedule</SubmitButton>
             </form>
-            <div className="pub-card">
-              <h3>Post it yourself</h3>
-              <p className="muted">For trending sounds or Edits effects. Post from the Instagram or Edits app, then come back and tap the last button.</p>
-              <ol className="self-steps">
-                <li>{downloadUrl ? <a className="button secondary wide" href={downloadUrl} target="_blank" rel="noreferrer" download>Download the video</a> : <span className="muted">No video attached.</span>}</li>
-                <li><CopyButton text={latest?.caption ?? ''} /></li>
-                <li>Post it in Instagram or Edits with your sound.</li>
-                <li><form action={stepAction}><input type="hidden" name="item_id" value={item.id} /><input type="hidden" name="to" value="posted" />
-                  <SubmitButton className="wide" pendingText="Saving…">It’s posted</SubmitButton></form></li>
-              </ol>
-            </div>
+            {selfCard}
+          </div>
+        )}
+        {step.action === 'suggest' && (
+          <div className="publish">
+            <form action={suggestPost} className="pub-card">
+              <h3>Suggest a day</h3>
+              <p className="muted">{suggestion ? <>Suggested now: <b>{suggestion}</b>. Change it if you like.</> : 'Optional. The Content Manager picks the final day and time.'}</p>
+              <input type="hidden" name="item_id" value={item.id} />
+              {suggestFields}
+              <SubmitButton className="wide" pendingText="Sending…">Send suggestion</SubmitButton>
+            </form>
+            {selfCard}
           </div>
         )}
         {step.action === 'scheduled' && (
@@ -181,6 +224,22 @@ export default async function Item({ params, searchParams }: {
             <SubmitButton className="wide secondary" pendingText="Saving…">Archive</SubmitButton></form>
         )}
       </section>
+
+      {results && (
+        <section className="panel" aria-label="Results">
+          <h3 style={{ marginBottom: 8 }}>How it’s doing</h3>
+          {results.length ? (
+            <div className="scroll"><table className="posts-table">
+              <thead><tr><th>Platform</th><th>Views</th><th>Likes</th><th>Comments</th><th>Shares</th><th>Saves</th></tr></thead>
+              <tbody>{results.map((p, i) => (
+                <tr key={i}><td>{p.url ? <a href={p.url} target="_blank" rel="noreferrer">{NETWORK_LABEL[p.network] ?? p.network}</a> : NETWORK_LABEL[p.network]}</td>
+                  <td><b>{p.views == null ? '–' : fmtN(p.views)}</b></td><td>{p.likes ?? '–'}</td><td>{p.comments ?? '–'}</td><td>{p.shares ?? '–'}</td><td>{p.saves ?? '–'}</td></tr>
+              ))}</tbody>
+            </table></div>
+          ) : <p className="muted" style={{ margin: 0 }}>No numbers yet. Metricool usually has them within a few hours of posting.</p>}
+          <p className="muted" style={{ margin: '8px 0 0' }}><Link href="/analytics">See all analytics →</Link></p>
+        </section>
+      )}
 
       {latest && (
         <section className="panel" aria-label={`Version ${latest.number}`}>

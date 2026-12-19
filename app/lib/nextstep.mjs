@@ -13,7 +13,9 @@ export function nextStep(status, role) {
     case 'changes_needed': return { turn: 'editor', title: 'Next: make the changes and upload a new version', action: cm ? 'upload' : null };
     case 'in_review': return { turn: 'approver', title: 'Next: an approver watches and decides', action: ap ? 'decide' : null };
     case 'approved':
-    case 'ready': return { turn: 'anyone', title: 'Approved. Next: schedule it or post it yourself', action: 'publish' };
+    case 'ready': return cm
+      ? { turn: 'editor', title: 'Approved. Next: schedule it or post it yourself', action: 'publish' }
+      : { turn: 'editor', title: 'Approved. Next: the Content Manager schedules it', action: ap ? 'suggest' : null };
     case 'scheduled': return { turn: null, title: 'Scheduled in Metricool', action: 'scheduled' };
     case 'posted': return { turn: null, title: 'Live. Archive it when you’re done with it', action: 'archive' };
     default: return { turn: null, title: 'Done and archived', action: null };

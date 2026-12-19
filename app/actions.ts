@@ -1,7 +1,7 @@
 'use server';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
-import { userClient, CHECKS } from './lib/supabase';
+import { userClient, me, CHECKS } from './lib/supabase';
 import { friendly } from './lib/friendly.mjs';
 
 const back = (path: string, msg: string, kind: 'error' | 'ok' = 'error') =>
@@ -55,8 +55,25 @@ export async function reviewVersion(form: FormData) {
     note: String(form.get('note') ?? ''),
   });
   if (error) back(`/items/${id}`, error.message);
+  // Optional: the Approver suggests a day (and time) for the Content Manager to schedule it.
+  const day = String(form.get('suggest_day') ?? ''), time = String(form.get('suggest_time') ?? '');
+  if (decision === 'approved' && day) {
+    const { error: e2 } = await sb.rpc('suggest_post', { p_item: id, p_day: day, p_time: time || null });
+    if (e2) back(`/items/${id}`, `Approved, but the suggested day wasn’t saved: ${friendly(e2.message)}`);
+  }
   revalidatePath('/');
-  back(`/items/${id}`, decision === 'approved' ? 'Approved.' : 'Sent back for changes.', 'ok');
+  back(`/items/${id}`, decision === 'approved' ? (day ? 'Approved. Your suggested day was sent to the Content Manager.' : 'Approved.') : 'Sent back for changes.', 'ok');
+}
+
+export async function suggestPost(form: FormData) {
+  const id = Number(form.get('item_id'));
+  const day = String(form.get('suggest_day') ?? ''), time = String(form.get('suggest_time') ?? '');
+  if (!day) back(`/items/${id}`, 'Pick a day to suggest.');
+  const sb = await userClient();
+  const { error } = await sb.rpc('suggest_post', { p_item: id, p_day: day, p_time: time || null });
+  if (error) back(`/items/${id}`, friendly(error.message));
+  revalidatePath('/');
+  back(`/items/${id}`, 'Suggestion sent to the Content Manager.', 'ok');
 }
 
 export async function markReady(form: FormData) {
@@ -277,7 +294,8 @@ export async function scheduleInMetricool(form: FormData) {
   const networks = form.getAll('network').map(String);
   if (!date || !time) back(`/items/${id}`, 'Pick a date and time.');
   if (!networks.length) back(`/items/${id}`, 'Pick at least one place to post.');
-  const sb = await userClient();
+  const { sb, profile } = await me();
+  if (profile?.role !== 'content_manager') back(`/items/${id}`, 'Only the Content Manager schedules posts. Suggest a day instead.');
   const { data: item } = await sb.from('items').select('id, title, status').eq('id', id).single();
   if (!item || !['approved', 'ready'].includes(item.status)) back(`/items/${id}`, 'Only an approved post can be scheduled.');
   const { data: v } = await sb.from('versions').select('caption, media_url').eq('item_id', id).order('number', { ascending: false }).limit(1).single();
@@ -295,7 +313,12 @@ export async function scheduleInMetricool(form: FormData) {
     mcId = await schedulePost({ title: item!.title, caption: v!.caption, videoUrl, dateTime: `${date}T${time}:00`, networks });
   } catch (e) { back(`/items/${id}`, (e as Error).message); }
   const { error } = await sb.rpc('schedule_item', { p_item: id, p_at: at.toISOString(), p_networks: networks.join(','), p_metricool_id: mcId });
-  if (error) back(`/items/${id}`, friendly(error.message));
+  if (error) {
+    // Greenlight said no, so take it back out of Metricool: nothing goes out that Greenlight doesn't know about.
+    const { unschedulePost } = await import('./lib/metricool');
+    await unschedulePost(mcId).catch(() => {});
+    back(`/items/${id}`, friendly(error.message));
+  }
   revalidatePath('/');
   back(`/items/${id}`, 'Scheduled in Metricool.', 'ok');
 }

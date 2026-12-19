@@ -83,6 +83,10 @@ Each line is a check the tests run.
 38. The top bar lists every page in one row, most-used first (Board, My work, Calendar, How it works, Promotions, Team, Connect your AI), then your name and Sign out; on a phone the row scrolls sideways. A "How it works" guide explains the steps, the one rule, each role's job and the brand checks.
 39. An approved post goes out one of two ways: Schedule (sent to Metricool for Instagram, Facebook, TikTok and YouTube Shorts; the card moves to a Scheduled column and is marked Posted automatically once Metricool publishes it) or Post it yourself (download, copy caption, post from Instagram/Edits, then It's posted). Scheduling requires the same approval as ready; a scheduled post takes no new versions or reviews until it is unscheduled.
 36. The footer no longer says "Demo data only" (live since 12/18/2026).
+35. Only the Content Manager can schedule a post in Metricool; an Approver who tries is refused by the database. Anyone on staff can unschedule.
+36. An Approver can suggest a posting day (and optional time) when approving or afterwards; the Content Manager sees it pre-filled and hears about it in the summary email. A Content Manager can't suggest.
+37. When the Content Manager submits a version, each Approver's summary line starts "Waiting on you:" and the email subject says how many posts are waiting on them.
+38. The Analytics page (any staff) shows posts, views, interactions, engagement and new followers for 24 hours, a week, month, 90 days, 180 days, a year or 3 years, with plain-language findings, best and worst posts, results by platform, day, time of day and type, follower trends, and every post sortable. Posts link to their Greenlight card by caption.
 
 ## 6. Won't do, and open questions
 

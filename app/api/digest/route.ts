@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { digestWording } from '../../lib/digest.mjs';
 
 // Called every 30 minutes by a GitHub Actions schedule. Sends each person ONE email listing
 // everything that changed since the last run. Nothing waiting = no email.
@@ -28,9 +29,8 @@ export async function POST(req: Request) {
   let sent = 0;
   for (const b of batches) {
     if (!key) break;
-    const n = b.lines.length;
     const since = new Date(b.first_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Denver' });
-    const subject = `Greenlight: ${n} ${n === 1 ? 'update' : 'updates'} since ${since}`;
+    const { subject, opener } = digestWording(b.lines, since);
     const r = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
@@ -38,8 +38,8 @@ export async function POST(req: Request) {
         from: process.env.ALERT_FROM ?? 'Greenlight <greenlight@alerts.apexvisualsutah.com>',
         to: [b.recipient],
         subject,
-        text: `${n} ${n === 1 ? 'thing changed' : 'things changed'} on the Greenlight board:\n\n${b.lines.map((l) => `• ${l}`).join('\n')}\n\nCheck it when you can: ${SITE}\n`,
-        html: `<div style="font:15px/1.55 sans-serif;color:#1f2a22"><p><strong>${n} ${n === 1 ? 'thing changed' : 'things changed'}</strong> on the Greenlight board:</p><ul>${b.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul><p><a href="${SITE}" style="background:#2f6b45;color:#fff;padding:9px 16px;border-radius:8px;text-decoration:none;font-weight:600">Open the board</a></p><p style="font-size:12px;color:#5a6258">One summary every 30 minutes, only when something changed.</p></div>`,
+        text: `${opener}\n\n${b.lines.map((l) => `• ${l}`).join('\n')}\n\nCheck it when you can: ${SITE}\n`,
+        html: `<div style="font:15px/1.55 sans-serif;color:#1f2a22"><p><strong>${esc(opener)}</strong></p><ul>${b.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul><p><a href="${SITE}" style="background:#2f6b45;color:#fff;padding:9px 16px;border-radius:8px;text-decoration:none;font-weight:600">Open the board</a></p><p style="font-size:12px;color:#5a6258">One summary every 30 minutes, only when something changed.</p></div>`,
       }),
     });
     if (r.ok) sent++;

@@ -1,0 +1,72 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { rangeDates, windows, normalizePost, toDate, totals, insights, matchCards, parseSeries, seriesSummary, byWeekday, dedupe, between, change } from '../app/lib/analytics.mjs';
+
+test('ranges cover the right days, with the same-length period before for comparison', () => {
+  const now = new Date('2026-12-19T17:00:00Z'); // 10 AM park time
+  const m = rangeDates('30d', now);
+  assert.equal(m.to, '2026-12-19'); assert.equal(m.from, '2026-11-20');
+  assert.equal(m.prevTo, '2026-11-19'); assert.equal(m.prevFrom, '2026-10-21');
+  const d = rangeDates('24h', now);
+  assert.equal(d.from, '2026-12-18'); assert.equal(d.since, '2026-12-18T17:00:00.000Z');
+  assert.equal(rangeDates('3y', now).from, '2023-12-21');
+  assert.equal(rangeDates('nonsense', now).key, '30d');
+});
+
+test('long ranges are fetched in windows that cover every day once', () => {
+  const w = windows('2026-01-01', '2026-12-31', 90);
+  assert.equal(w[0][0], '2026-01-01'); assert.equal(w.at(-1)[1], '2026-12-31');
+  for (let i = 1; i < w.length; i++) assert.ok(w[i][0] > w[i - 1][1]);
+  assert.equal(w.length, 5);
+});
+
+test('Metricool dates without an offset are park time, daylight saving included', () => {
+  assert.equal(toDate({ dateTime: '2026-12-19T10:11:00', timezone: 'America/Denver' }).toISOString(), '2026-12-19T17:11:00.000Z');
+  assert.equal(toDate('2026-07-04T10:00:00').toISOString(), '2026-07-04T16:00:00.000Z');
+  assert.equal(toDate('2026-12-19T17:11:00Z').toISOString(), '2026-12-19T17:11:00.000Z');
+  assert.equal(toDate(1797700000).toISOString(), new Date(1797700000000).toISOString());
+});
+
+test('posts from different networks come out in one shape', () => {
+  const ig = normalizePost({ reelId: 'x', url: 'https://instagram.com/reel/1', content: 'Santa and Yogi agree', publishedAt: { dateTime: '2026-12-19T10:11:00', timezone: 'America/Denver' },
+    videoviews: 1200, likes: 80, comments: 5, shares: 12, saved: 3, reach: 900 }, 'instagram', 'reels');
+  assert.equal(ig.kind, 'Reel'); assert.equal(ig.views, 1200); assert.equal(ig.interactions, 100); assert.equal(ig.saves, 3);
+  const yt = normalizePost({ videoId: 'abc', title: 'Yogi', views: '340', likes: 10, type: 'SHORT' }, 'youtube', 'posts');
+  assert.equal(yt.kind, 'Short'); assert.equal(yt.views, 340); assert.equal(yt.id, 'abc');
+  const photo = normalizePost({ id: 1, text: 'Pool', impressions: 500, reach: 400, likes: { value: 7 } }, 'facebook', 'posts');
+  assert.equal(photo.views, 500); assert.equal(photo.likes, 7);
+  assert.equal(dedupe([ig, { ...ig }]).length, 1);
+});
+
+const P = (network, kind, views, day, hour = 10, extra = {}) => ({ network, kind, views, interactions: views / 10, likes: views / 10, comments: 0, shares: 0, saves: 0, reach: 0,
+  text: extra.text ?? `post ${network} ${views}`, id: `${network}${views}${day}`, url: '', thumb: '',
+  date: new Date(`2026-12-${String(day).padStart(2, '0')}T${String(hour + 7).padStart(2, '0')}:00:00Z`).toISOString(), ...extra });
+
+test('totals, comparisons and plain-language findings', () => {
+  const posts = [P('tiktok', 'Video', 3000, 5), P('tiktok', 'Video', 2600, 12), P('instagram', 'Reel', 900, 6), P('instagram', 'Reel', 800, 13),
+    P('instagram', 'Post', 120, 7), P('instagram', 'Post', 100, 14), P('facebook', 'Reel', 300, 8), P('facebook', 'Reel', 200, 15)];
+  const t = totals(posts);
+  assert.equal(t.posts, 8); assert.equal(t.views, 8020);
+  assert.equal(change(150, 100), 0.5); assert.equal(change(5, 0), null);
+  const found = insights(posts);
+  assert.ok(found.some((s) => /TikTok gets the most views per post/.test(s)), found.join('\n'));
+  assert.ok(found.some((s) => /Videos average/.test(s)), found.join('\n'));
+  assert.equal(insights([posts[0]]).length, 0);                     // not enough to go on
+  assert.equal(byWeekday(posts).length, 7);
+  assert.equal(between(posts, '2026-12-10T00:00:00Z', '2026-12-31T00:00:00Z').length, 4);
+});
+
+test('posts link back to the Greenlight card with the same caption', () => {
+  const posts = [P('instagram', 'Reel', 10, 19, 10, { text: 'Santa, the gingerbread crew and Yogi Bear™ all agree: it’s YOU. 👉🎄 Come make…' }), P('tiktok', 'Video', 5, 19, 10, { text: 'something else entirely here' })];
+  const linked = matchCards(posts, [{ id: 9, title: 'Christmas Yogi reel', caption: "Santa, the gingerbread crew and Yogi Bear™ all agree: it's YOU. 👉🎄 Come make a winter memory" }]);
+  assert.deepEqual(linked[0].card, { id: 9, title: 'Christmas Yogi reel' });
+  assert.equal(linked[1].card, undefined);
+});
+
+test('follower timelines in either Metricool format', () => {
+  const a = parseSeries({ data: [{ metric: 'followers', values: [{ dateTime: '2026-12-01T00:00:00', value: 1000 }, { dateTime: '2026-12-18T00:00:00', value: 1040 }] }] });
+  assert.equal(seriesSummary(a).gained, 40);
+  const b = parseSeries([['20261201', '500'], ['20261218', 512]]);
+  assert.equal(seriesSummary(b).end, 512);
+  assert.equal(seriesSummary([]), null);
+});

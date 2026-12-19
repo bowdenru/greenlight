@@ -43,3 +43,11 @@
 **Why:** A single shared connection would let anyone's Claude act as the Content Manager. Personal keys keep every action tied to a real person and role, and can be revoked one at a time. No service key is needed.
 
 **Revisit if:** Claude connectors at Jellystone move to an organization plan with OAuth sign-in; then replace keys with sign-in.
+
+## 2026-12-19 · The Content Manager owns scheduling; analytics read from Metricool
+
+**Decision:** Only the Content Manager schedules in Metricool. Approvers approve and can suggest a day and time. Analytics are read live from Metricool's API (cached 15 minutes), not copied into the database.
+
+**Why:** Emily wants to approve and nothing more; Russell does the rest. Reading analytics live keeps the database small and always matches Metricool.
+
+**Revisit if:** a second Content Manager joins, or Metricool's API gets slow or rate-limited for 3-year ranges (then store daily snapshots).
