@@ -639,3 +639,18 @@ test('41. someone with emails turned off never gets a summary line, but can stil
     await admin.query(`update profiles set emails_off = false where id = $1`, [U.agm]);
   }
 });
+
+test('42. a video is filed in Drive only once it is scheduled or posted, and never by signed-out visitors', async () => {
+  const item = await newItem();
+  const add = (user) => as(user, (c) => c.query(`insert into drive_files (item_id, file_id, link, path) values ($1, 'f1', 'https://drive/f1', '2026/12 December/x.mp4')`, [item.id]));
+  await assert.rejects(add(U.cm), /row-level security/i);          // still a draft
+  const v = await submit(item.id);
+  await review(v.id, 'approved', U.gm);
+  await postIt(item.id);
+  await assert.rejects(add(null));                                 // signed out
+  await add(U.gm);                                                 // Emily marking it posted files it too
+  assert.equal((await as(U.cm, (c) => c.query('select file_id from drive_files where item_id = $1', [item.id]))).rows[0].file_id, 'f1');
+  await assert.rejects(add(U.cm), /duplicate|unique/i);           // one copy per post
+  const seen = await as(null, (c) => c.query('select * from drive_files')).then((r) => r.rows.length, () => 0);
+  assert.equal(seen, 0);
+});

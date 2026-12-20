@@ -2,6 +2,7 @@
 import { redirect } from 'next/navigation';
 import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
+import { after } from 'next/server';
 import { userClient, me, CHECKS } from './lib/supabase';
 import { friendly } from './lib/friendly.mjs';
 
@@ -178,6 +179,7 @@ export async function moveCard(itemId: number, to: Lane, note?: string): Promise
     case 'posted': {
       if (item.status === 'approved') { const e = await setStatus('ready'); if (e) return fail(e.message); }
       const e = await setStatus('posted');
+      if (!e) after(() => fileInDrive(sb, itemId).catch(() => {}));
       return e ? fail(e.message) : done('Marked as posted.');
     }
     case 'archived': {
@@ -214,6 +216,7 @@ export async function markPosted(form: FormData) {
   const sb = await userClient();
   const { error } = await sb.from('items').update({ status: 'posted' }).eq('id', id);
   if (error) back(`/items/${id}`, error.message);
+  after(() => fileInDrive(sb, id).catch(() => {}));
   revalidatePath('/'); revalidatePath('/board');
   back(`/items/${id}`, 'Marked as posted.', 'ok');
 }
@@ -320,6 +323,7 @@ export async function scheduleInMetricool(form: FormData) {
     await unschedulePost(mcId).catch(() => {});
     back(`/items/${id}`, friendly(error.message));
   }
+  after(() => fileInDrive(sb, id, date).catch(() => {}));
   revalidatePath('/');
   back(`/items/${id}`, 'Scheduled in Metricool.', 'ok');
 }
@@ -334,6 +338,13 @@ export async function unscheduleFromMetricool(form: FormData) {
   }
   const { error } = await sb.rpc('unschedule_item', { p_item: id });
   if (error) back(`/items/${id}`, friendly(error.message));
+  // Not going out after all, so its copy comes back out of Drive (to Drive's trash).
+  const { data: filed } = await sb.from('drive_files').select('file_id').eq('item_id', id).maybeSingle();
+  if (filed) {
+    const { trashInDrive } = await import('./lib/gdrive');
+    await trashInDrive(filed.file_id).catch(() => {});
+    await sb.from('drive_files').delete().eq('item_id', id);
+  }
   revalidatePath('/');
   back(`/items/${id}`, 'Unscheduled. It’s back in Approved.', 'ok');
 }
@@ -356,4 +367,45 @@ export async function setGmView(form: FormData) {
   else store.delete('gl_view');
   const back = String(form.get('back') || '/');
   redirect(back.startsWith('/') && !back.startsWith('//') ? back : '/');
+}
+
+// ── Drive: every posted (or scheduled) video is copied into the park's "Videos from Russell" folder ──
+// Runs after the page answers, so marking Posted or scheduling never waits on the upload.
+// If it fails (Drive not set up yet, file too big), the item page offers "Save to Drive".
+type Client = Awaited<ReturnType<typeof userClient>>;
+async function fileInDrive(sb: Client, itemId: number, day?: string): Promise<{ link: string } | { error: string }> {
+  const { driveReady, uploadToDrive } = await import('./lib/gdrive');
+  const { driveFolders, driveFileName, parkDay } = await import('./lib/drivepath.mjs');
+  if (!driveReady()) return { error: 'Drive isn’t connected yet.' };
+  const { data: had } = await sb.from('drive_files').select('link').eq('item_id', itemId).maybeSingle();
+  if (had) return { link: had.link };
+  const { data: item } = await sb.from('items').select('title, scheduled_for').eq('id', itemId).single();
+  const { data: v } = await sb.from('versions').select('media_url').eq('item_id', itemId).order('number', { ascending: false }).limit(1).maybeSingle();
+  const src = v?.media_url as string | undefined;
+  if (!item || !src) return { error: 'This post has no video to save.' };
+  let blob: Blob | null = null;
+  if (src.startsWith('storage:')) {
+    blob = (await sb.storage.from('media').download(src.slice(8))).data;
+  } else {
+    const r = await fetch(src).catch(() => null);
+    if (r?.ok && !(r.headers.get('content-type') ?? '').includes('text/html')) blob = await r.blob();
+  }
+  if (!blob) return { error: 'Couldn’t get the video file. If it’s a link, it has to be a direct file link.' };
+  const when = day ?? parkDay(item.scheduled_for ? new Date(item.scheduled_for) : new Date());
+  const folders = driveFolders(when);
+  const name = driveFileName(when, item.title, src);
+  const f = await uploadToDrive(folders, name, blob);
+  const { error } = await sb.from('drive_files').insert({ item_id: itemId, file_id: f.id, link: f.link, path: [...folders, name].join(' / ') });
+  if (error) return { error: error.message };
+  return { link: f.link };
+}
+
+export async function saveToDrive(form: FormData) {
+  const id = Number(form.get('item_id'));
+  const sb = await userClient();
+  let r: { link: string } | { error: string };
+  try { r = await fileInDrive(sb, id); } catch (e) { r = { error: (e as Error).message }; }
+  revalidatePath(`/items/${id}`);
+  if ('error' in r) back(`/items/${id}`, r.error);
+  back(`/items/${id}`, 'Saved to Drive.', 'ok');
 }
