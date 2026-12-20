@@ -2,9 +2,10 @@ import { Flash } from '../../components/Flash';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { me, CHECKS, KIND_LABEL } from '../../lib/supabase';
-import { submitVersion, reviewVersion, updateItem, stepAction, scheduleInMetricool, unscheduleFromMetricool, suggestPost } from '../../actions';
+import { submitVersion, reviewVersion, updateItem, stepAction, scheduleInMetricool, unscheduleFromMetricool, suggestPost, saveToDrive } from '../../actions';
 import { CopyButton } from '../../components/CopyButton';
 import { NETWORKS, metricoolReady, fetchPosts } from '../../lib/metricool';
+import { driveReady } from '../../lib/gdrive';
 import { matchCards, fmtN, NETWORK_LABEL } from '../../lib/analytics.mjs';
 import { nextStep, STAGES, stageOf } from '../../lib/nextstep.mjs';
 import { SubmitButton } from '../../components/SubmitButton';
@@ -56,6 +57,7 @@ export default async function Item({ params, searchParams }: {
   const { data: activity } = await sb.from('audit_log').select('id, actor, action, detail, at').eq('item_id', id).order('id', { ascending: false }).limit(30);
   const name = (uid: string | null) => (uid ? people?.find((p) => p.id === uid)?.name ?? 'Someone' : 'Greenlight');
   const latest = versions[0] ?? null;
+  const { data: filed } = await sb.from('drive_files').select('link, path').eq('item_id', id).maybeSingle();
   const promo = item.promotions as unknown as { name: string; promo_code: string } | null;
   const failed = latest ? CHECKS.filter(([k]) => !latest[k]) : [];
 
@@ -226,6 +228,16 @@ export default async function Item({ params, searchParams }: {
             <SubmitButton className="wide secondary" pendingText="Saving…">Archive</SubmitButton></form>
         )}
       </section>
+
+      {['scheduled', 'posted', 'archived'].includes(item.status) && (filed || (driveReady() && latest?.media_url)) && (
+        <section className="panel drive-panel" aria-label="Saved in Drive">
+          {filed
+            ? <p style={{ margin: 0 }}>✓ Saved in Drive: <a href={filed.link} target="_blank" rel="noreferrer">{filed.path}</a></p>
+            : <form action={saveToDrive} className="keep"><input type="hidden" name="item_id" value={item.id} />
+                <p className="muted" style={{ marginTop: 0 }}>This video isn’t in the Drive folder yet. It usually saves by itself within a minute.</p>
+                <SubmitButton className="secondary" pendingText="Saving…">Save to Drive</SubmitButton></form>}
+        </section>
+      )}
 
       {results && (
         <section className="panel" aria-label="Results">

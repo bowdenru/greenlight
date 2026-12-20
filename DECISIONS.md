@@ -74,4 +74,10 @@
 
 **Why:** Russell wants every AI and every person using Greenlight to follow the brand. A hard block on a word pattern would refuse legitimate captions, such as "ask our park ranger".
 
-**Open question:** The 2027 standards put the legal line on every post. In November Emily said social captions don't need it. The legal line is shown in the caption box, and Emily decides.
+**Settled (Dec 19):** Russell confirmed the park doesn't put the legal line on social posts. The caption box still shows it in a fold-out in case a promo needs it.
+
+## Finished videos are filed in Drive automatically (Dec 20, 2026)
+
+**Decision:** When a post is scheduled or marked Posted, Greenlight copies the latest version's video into the park's shared Drive folder "Videos from Russell", in Year / Month folders, named by post day and title. Scheduled posts are filed when scheduled (named by their post day), because the 30-minute background check only has the public key and can't read the private video files. Unscheduling trashes the copy. The upload runs after the page answers, and the item page has Save to Drive as a fallback.
+
+**Why:** Russell wants every finished, posted video archived and organized without doing it himself. A Google service account keeps it working without anyone's personal Google login, and it's never used for anything but this folder.
